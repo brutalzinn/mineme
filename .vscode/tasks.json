@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Laravel: serve",
+      "type": "shell",
+      "command": "php artisan serve --host=0.0.0.0 --port=8000",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "backend" }
+    },
+    {
+      "label": "Laravel: queue worker",
+      "type": "shell",
+      "command": "php artisan queue:work --tries=3",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "backend" }
+    },
+    {
+      "label": "Laravel: run tests (Pest)",
+      "type": "shell",
+      "command": "./vendor/bin/pest",
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "Laravel: migrate fresh + seed",
+      "type": "shell",
+      "command": "php artisan migrate:fresh --seed",
+      "problemMatcher": []
+    },
+    {
+      "label": "Forge mod: build",
+      "type": "shell",
+      "command": "./gradlew build",
+      "options": { "cwd": "${workspaceFolder}/forge-mod" },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Forge mod: install jar to Windows mods folder",
+      "type": "shell",
+      "command": "cp forge-mod/build/libs/*.jar /mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

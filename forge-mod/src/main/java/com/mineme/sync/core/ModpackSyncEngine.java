@@ -1,0 +1,327 @@
+package com.mineme.sync.core;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonSyntaxException;
+import org.slf4j.Logger;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Pure Java core engine for the modpack auto-sync vertical slice.
+ *
+ * Deliberately has no dependency on Forge/Minecraft classes (beyond the slf4j
+ * {@link Logger} interface, which carries no runtime binding requirement at
+ * compile time) so it can be exercised in plain unit tests. The Forge-specific
+ * glue (event hook-up, {@code FMLPaths} resolution, config) lives in the
+ * sibling {@code com.mineme.sync} package and simply calls into this class.
+ */
+public class ModpackSyncEngine {
+
+    private static final Gson GSON = new Gson();
+    private static final int DOWNLOAD_THREADS = 4;
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(30);
+
+    private final String apiBaseUrl;
+    private final String modpackSlug;
+    /** Root directory that manifest "path" entries (e.g. "mods/foo.jar") are resolved against. */
+    private final Path gameDir;
+    /** Where pack-state.json is read from / written to. */
+    private final Path stateFile;
+    private final Logger logger;
+    private final HttpClient httpClient;
+
+    public ModpackSyncEngine(String apiBaseUrl, String modpackSlug, Path gameDir, Path stateFile, Logger logger) {
+        this.apiBaseUrl = stripTrailingSlash(apiBaseUrl);
+        this.modpackSlug = modpackSlug;
+        this.gameDir = gameDir;
+        this.stateFile = stateFile;
+        this.logger = logger;
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(HTTP_TIMEOUT)
+                .build();
+    }
+
+    private static String stripTrailingSlash(String url) {
+        if (url != null && url.endsWith("/")) {
+            return url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    /**
+     * Runs one full sync pass: fetch the diff, download adds/modifies in parallel,
+     * delete removed files, verify hashes, and persist the new commit pointer.
+     *
+     * Never throws: any network or IO failure is logged and swallowed so that
+     * mod/game startup is never blocked by sync problems ("offline-first").
+     */
+    public void sync() {
+        if (modpackSlug == null || modpackSlug.isBlank()) {
+            String msg = "[MineMe] modpackSlug is not configured; skipping modpack sync. " +
+                    "Edit the mod config file and set modpackSlug, then restart.";
+            logger.warn(msg);
+            SyncProgress.INSTANCE.failed(msg);
+            return;
+        }
+
+        SyncProgress.INSTANCE.checking("Checking for updates...");
+
+        PackState localState = PackState.load(stateFile);
+        String currentCommit = localState != null ? localState.commitId : null;
+
+        ModpackManifest manifest;
+        try {
+            manifest = fetchDiff(currentCommit);
+        } catch (Exception e) {
+            logger.warn("[MineMe] Could not reach modpack sync server ({}); continuing offline. Cause: {}",
+                    apiBaseUrl, e.toString());
+            SyncProgress.INSTANCE.failed("Could not reach modpack sync server; continuing offline.");
+            return;
+        }
+
+        if (manifest == null) {
+            logger.warn("[MineMe] Modpack sync server returned an unparseable response; skipping sync.");
+            SyncProgress.INSTANCE.failed("Modpack sync server returned an unparseable response.");
+            return;
+        }
+
+        List<ModpackManifest.FileEntry> toDownload = new java.util.ArrayList<>();
+        toDownload.addAll(manifest.addOrEmpty());
+        toDownload.addAll(manifest.modifyOrEmpty());
+        List<ModpackManifest.DeleteEntry> toDelete = manifest.deleteOrEmpty();
+
+        boolean anyChanges = !toDownload.isEmpty() || !toDelete.isEmpty();
+
+        if (!anyChanges) {
+            logger.info("[MineMe] Modpack already up to date (commit {}).", manifest.to_commit);
+            // Still persist state in case this is the first run and from_commit was null.
+            persistState(manifest);
+            SyncProgress.INSTANCE.upToDate(manifest.to_commit);
+            return;
+        }
+
+        // Deletions first, then downloads (order doesn't matter for correctness here,
+        // but doing cheap deletes first gives fast feedback in the log).
+        if (!toDelete.isEmpty()) {
+            SyncProgress.INSTANCE.deleting("Deleting obsolete files...");
+        }
+        for (ModpackManifest.DeleteEntry entry : toDelete) {
+            deleteFile(entry);
+        }
+
+        boolean allDownloadsOk = downloadAllInParallel(toDownload);
+
+        if (!allDownloadsOk) {
+            String msg = "One or more files failed hash verification or failed to download.";
+            logger.error("[MineMe] {} Not updating local commit pointer; will retry the full diff next launch.", msg);
+            SyncProgress.INSTANCE.failed(msg);
+            return;
+        }
+
+        persistState(manifest);
+        logger.info("[MineMe] Sync complete, commit {}.", manifest.to_commit);
+        logger.info("[MineMe] Restart Minecraft to apply changes.");
+        SyncProgress.INSTANCE.changesApplied(manifest.to_commit);
+    }
+
+    private void persistState(ModpackManifest manifest) {
+        try {
+            new PackState(manifest.to_commit, modpackSlug).save(stateFile);
+        } catch (IOException e) {
+            logger.error("[MineMe] Failed to write pack-state.json: {}", e.toString());
+        }
+    }
+
+    private ModpackManifest fetchDiff(String currentCommit) throws IOException, InterruptedException {
+        StringBuilder url = new StringBuilder(apiBaseUrl)
+                .append("/api/modpacks/")
+                .append(URLEncoder.encode(modpackSlug, StandardCharsets.UTF_8))
+                .append("/diff");
+        if (currentCommit != null && !currentCommit.isBlank()) {
+            url.append("?current_commit=").append(URLEncoder.encode(currentCommit, StandardCharsets.UTF_8));
+        }
+
+        logger.info("[MineMe] Checking for modpack updates: {}", url);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url.toString()))
+                .timeout(HTTP_TIMEOUT)
+                .GET()
+                .build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() / 100 != 2) {
+            throw new IOException("Diff endpoint returned HTTP " + response.statusCode() + ": " + response.body());
+        }
+
+        try {
+            return GSON.fromJson(response.body(), ModpackManifest.class);
+        } catch (JsonSyntaxException e) {
+            throw new IOException("Malformed JSON from diff endpoint", e);
+        }
+    }
+
+    private void deleteFile(ModpackManifest.DeleteEntry entry) {
+        if (entry.path == null || entry.path.isBlank()) {
+            return;
+        }
+        Path target = resolveSafe(entry.path);
+        if (target == null) {
+            logger.error("[MineMe] Refusing to delete path outside game directory: {}", entry.path);
+            return;
+        }
+        try {
+            boolean deleted = Files.deleteIfExists(target);
+            if (deleted) {
+                logger.info("[MineMe] Deleting obsolete file: {}", entry.path);
+            }
+        } catch (IOException e) {
+            logger.error("[MineMe] Failed to delete {}: {}", entry.path, e.toString());
+        }
+    }
+
+    /**
+     * Downloads every entry using a small fixed-size thread pool, verifying each
+     * file's SHA-1 before it is moved into place.
+     *
+     * @return true if every file downloaded and verified successfully.
+     */
+    private boolean downloadAllInParallel(List<ModpackManifest.FileEntry> entries) {
+        int total = entries.size();
+        AtomicInteger completed = new AtomicInteger(0);
+        AtomicBoolean allOk = new AtomicBoolean(true);
+
+        SyncProgress.INSTANCE.downloading(0, total, null);
+
+        ExecutorService pool = Executors.newFixedThreadPool(DOWNLOAD_THREADS);
+        try {
+            List<CompletableFuture<Void>> futures = entries.stream()
+                    .map(entry -> CompletableFuture.runAsync(() -> {
+                        boolean ok = downloadAndVerify(entry);
+                        if (!ok) {
+                            allOk.set(false);
+                        }
+                        int done = completed.incrementAndGet();
+                        logger.info("[MineMe] Syncing modpack: downloading {} of {} ({})",
+                                done, total, entry.path);
+                        SyncProgress.INSTANCE.downloading(done, total, entry.path);
+                    }, pool))
+                    .toList();
+
+            CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
+        } finally {
+            pool.shutdown();
+            try {
+                if (!pool.awaitTermination(1, TimeUnit.MINUTES)) {
+                    pool.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+        return allOk.get();
+    }
+
+    private boolean downloadAndVerify(ModpackManifest.FileEntry entry) {
+        Path target = resolveSafe(entry.path);
+        if (target == null) {
+            logger.error("[MineMe] Refusing to write path outside game directory: {}", entry.path);
+            return false;
+        }
+
+        Path tmp = target.resolveSibling(target.getFileName() + ".minemedownload");
+        try {
+            Files.createDirectories(target.getParent());
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(entry.url))
+                    .timeout(HTTP_TIMEOUT)
+                    .GET()
+                    .build();
+            HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            if (response.statusCode() / 100 != 2) {
+                logger.error("[MineMe] Failed to download {} (HTTP {})", entry.path, response.statusCode());
+                return false;
+            }
+
+            try (InputStream in = response.body()) {
+                Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            }
+
+            String actualHash = sha1Hex(tmp);
+            if (entry.hash != null && !entry.hash.isBlank() && !entry.hash.equalsIgnoreCase(actualHash)) {
+                logger.error("[MineMe] Hash mismatch for {}: expected {} but got {}. Discarding download.",
+                        entry.path, entry.hash, actualHash);
+                Files.deleteIfExists(tmp);
+                return false;
+            }
+
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        } catch (IOException | InterruptedException e) {
+            logger.error("[MineMe] Error downloading {}: {}", entry.path, e.toString());
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException ignored) {
+                // best effort cleanup
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Resolves a manifest-provided relative path against the game directory,
+     * rejecting anything that would escape it (e.g. "../../something").
+     */
+    private Path resolveSafe(String relativePath) {
+        Path candidate = gameDir.resolve(relativePath).normalize();
+        if (!candidate.startsWith(gameDir.normalize())) {
+            return null;
+        }
+        return candidate;
+    }
+
+    static String sha1Hex(Path file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-1");
+            try (InputStream in = Files.newInputStream(file)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    digest.update(buf, 0, n);
+                }
+            }
+            byte[] hashBytes = digest.digest();
+            StringBuilder sb = new StringBuilder(hashBytes.length * 2);
+            for (byte b : hashBytes) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            // SHA-1 is guaranteed to be available on every JVM implementation.
+            throw new IllegalStateException(e);
+        }
+    }
+}

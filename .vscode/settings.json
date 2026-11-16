@@ -1,0 +1,68 @@
+{
+  "php.validate.executablePath": "/usr/bin/php",
+  "intelephense.environment.phpVersion": "8.3.0",
+  "intelephense.files.exclude": [
+    "**/.git/**",
+    "**/node_modules/**",
+    "**/vendor/**/{Tests,tests}/**",
+    "**/storage/**",
+    "**/forge-mod/**"
+  ],
+
+  "files.associations": {
+    "*.blade.php": "blade"
+  },
+  "emmet.includeLanguages": {
+    "blade": "html"
+  },
+  "blade.format.enable": true,
+
+  "tailwindCSS.includeLanguages": {
+    "blade": "html",
+    "php": "html"
+  },
+  "tailwindCSS.experimental.classRegex": [
+    ["class:\\s*?[\"'`]([^\"'`]*).*?,", "([^\"'`]*)"]
+  ],
+
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-17",
+      "path": "/usr/lib/jvm/java-17-openjdk-amd64",
+      "default": true
+    }
+  ],
+  "java.import.gradle.enabled": true,
+  "java.import.gradle.wrapper.enabled": true,
+  "java.import.gradle.java.home": "/usr/lib/jvm/java-17-openjdk-amd64",
+  "java.compile.nullAnalysis.mode": "disabled",
+
+  "files.exclude": {
+    "**/.git": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/vendor": true,
+    "**/storage/framework": true,
+    "**/storage/logs": true,
+    "**/public/build": true,
+    "**/forge-mod/build": true,
+    "**/forge-mod/.gradle": true,
+    "**/forge-mod/run": true,
+    "**/forge-mod/logs": true,
+    "bootstrap/cache": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/vendor/**": true,
+    "**/forge-mod/build/**": true,
+    "**/forge-mod/.gradle/**": true,
+    "**/forge-mod/run/**": true,
+    "**/storage/framework/**": true
+  },
+
+  "[blade]": {
+    "editor.defaultFormatter": "onecentlin.laravel-blade"
+  },
+  "editor.formatOnSave": false
+}
