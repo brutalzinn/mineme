@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ModpackController;
 use App\Livewire\CommitEditor;
+use App\Livewire\ModpackSettings;
 use App\Livewire\ModpackWizard;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,10 @@ Route::get('modpacks/create', ModpackWizard::class)
 Route::get('modpacks/{slug}/edit', CommitEditor::class)
     ->middleware(['auth', 'verified'])
     ->name('modpacks.edit');
+
+Route::get('modpacks/{slug}/settings', ModpackSettings::class)
+    ->middleware(['auth', 'verified'])
+    ->name('modpacks.settings');
 
 Route::get('modpacks/{slug}', [ModpackController::class, 'show'])
     ->middleware(['auth', 'verified'])

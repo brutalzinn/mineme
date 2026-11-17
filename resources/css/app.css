@@ -1,3 +1,18 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Blocky, Minecraft-inspired look (original styles, no game assets). */
+@layer components {
+    .mc-bg { background-color: #7a8b5a; background-image: linear-gradient(45deg, rgba(0,0,0,.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.05) 75%), linear-gradient(45deg, rgba(0,0,0,.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.05) 75%); background-size: 32px 32px; background-position: 0 0, 16px 16px; }
+    .mc-title { font-family: 'Silkscreen', monospace; letter-spacing: .03em; }
+    .mc-panel { @apply bg-stone-100 border-4 border-stone-800 p-6; box-shadow: inset -4px -4px 0 #a8a29e, inset 4px 4px 0 #fff, 6px 6px 0 rgba(0,0,0,.35); }
+    .mc-btn { @apply inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-bold text-white border-4 border-stone-900 cursor-pointer select-none; font-family: 'Silkscreen', monospace; text-shadow: 2px 2px 0 rgba(0,0,0,.5); box-shadow: inset -4px -4px 0 rgba(0,0,0,.3), inset 4px 4px 0 rgba(255,255,255,.3); }
+    .mc-btn:hover { filter: brightness(1.1); }
+    .mc-btn:active { box-shadow: inset 4px 4px 0 rgba(0,0,0,.3); }
+    .mc-btn-green { @apply bg-green-600; }
+    .mc-btn-stone { @apply bg-stone-500; }
+    .mc-btn-red { @apply bg-red-600; }
+    .mc-btn-blue { @apply bg-sky-600; }
+    .mc-input { @apply w-full border-4 border-stone-700 bg-white px-3 py-2 text-lg focus:border-green-600 focus:ring-0; }
+}

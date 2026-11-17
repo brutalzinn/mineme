@@ -1,74 +1,56 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex items-center justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-                {{ $modpack->name }}
-            </h2>
+    <div class="py-10">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-stone !py-2 !text-sm">⬅ Back</a>
+                <h1 class="mc-title text-3xl text-white flex-1" style="text-shadow:3px 3px 0 #000">{{ $modpack->name }}</h1>
+                <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green" data-testid="edit-modpack-link">📁 Change files</a>
+                <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone">⚙️ Edit</a>
+            </div>
 
-            @if (auth()->id() === $modpack->user_id)
-                <a href="{{ route('modpacks.edit', $modpack->slug) }}" class="inline-flex items-center px-3 py-1.5 bg-gray-800 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700" data-testid="edit-modpack-link">
-                    Edit
-                </a>
-            @endif
-        </div>
-    </x-slot>
+            <div class="mc-panel">
+                @if ($modpack->description)
+                    <p class="text-lg mb-4">{{ $modpack->description }}</p>
+                @endif
+                <dl class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    <div><dt class="text-stone-500 text-sm">Player code</dt><dd class="font-mono font-bold">{{ $modpack->slug }}</dd></div>
+                    <div><dt class="text-stone-500 text-sm">Minecraft</dt><dd class="font-bold">{{ $modpack->mc_version }} · {{ ucfirst($modpack->loader_type) }}</dd></div>
+                    <div><dt class="text-stone-500 text-sm">Current version</dt><dd class="font-mono">{{ $modpack->head_commit_id ?? 'none yet' }}</dd></div>
+                </dl>
+            </div>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    <dl class="grid grid-cols-2 gap-4 text-sm mb-6">
-                        <div>
-                            <dt class="text-gray-500">Slug</dt>
-                            <dd class="font-mono">{{ $modpack->slug }}</dd>
+            <div class="mc-panel">
+                <h2 class="mc-title text-xl mb-3">Files ({{ count($files) }})</h2>
+                @if (count($files) === 0)
+                    <p class="text-stone-600">No files yet. Press "Change files" to add some.</p>
+                @else
+                    <ul class="divide-y-2 divide-stone-300">
+                        @foreach ($files as $file)
+                            <li class="py-2 flex justify-between gap-4">
+                                <span class="font-mono break-all">{{ $file->file_path }}</span>
+                                <span class="text-stone-500 whitespace-nowrap">{{ $file->blob ? Number::fileSize($file->blob->size_bytes) : '?' }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
+            <div class="mc-panel">
+                <h2 class="mc-title text-xl mb-3">History</h2>
+                @forelse ($commits as $commit)
+                    <div class="py-2 border-b-2 border-stone-300 last:border-0" data-testid="commit-row">
+                        <div class="flex justify-between gap-4">
+                            <span class="font-bold">{{ $commit->message ?: 'Update' }}</span>
+                            <span class="text-sm text-stone-500 whitespace-nowrap">{{ $commit->created_at?->diffForHumans() }}</span>
                         </div>
-                        <div>
-                            <dt class="text-gray-500">Loader</dt>
-                            <dd>{{ $modpack->loader_type }}</dd>
+                        <div class="text-sm text-stone-600">
+                            <span class="font-mono">{{ $commit->id }}</span>
+                            · ➕ {{ $commit->added_count }} added · ✏️ {{ $commit->modified_count }} changed
                         </div>
-                        <div>
-                            <dt class="text-gray-500">Minecraft version</dt>
-                            <dd>{{ $modpack->mc_version }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-gray-500">Head commit</dt>
-                            <dd class="font-mono">{{ $modpack->head_commit_id ?? '(none yet)' }}</dd>
-                        </div>
-                    </dl>
-
-                    @if ($modpack->description)
-                        <p class="text-gray-700 mb-6">{{ $modpack->description }}</p>
-                    @endif
-
-                    <h3 class="text-lg font-medium mb-2">Files at head commit</h3>
-
-                    @if (count($files) === 0)
-                        <p class="text-sm text-gray-500">No commit yet - this modpack has no files.</p>
-                    @else
-                        <table class="w-full text-sm text-left">
-                            <thead>
-                                <tr class="border-b">
-                                    <th class="py-2 pr-4">Path</th>
-                                    <th class="py-2 pr-4">Size (bytes)</th>
-                                    <th class="py-2 pr-4">Change type</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($files as $file)
-                                    <tr class="border-b">
-                                        <td class="py-2 pr-4 font-mono">{{ $file->file_path }}</td>
-                                        <td class="py-2 pr-4">{{ $file->blob?->size_bytes ?? '?' }}</td>
-                                        <td class="py-2 pr-4">{{ $file->change_type }}</td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    @endif
-
-                    <p class="text-xs text-gray-400 mt-6">
-                        Diff API: <code>/api/modpacks/{{ $modpack->slug }}/diff</code>
-                    </p>
-                </div>
+                    </div>
+                @empty
+                    <p class="text-stone-600">No versions yet.</p>
+                @endforelse
             </div>
         </div>
     </div>

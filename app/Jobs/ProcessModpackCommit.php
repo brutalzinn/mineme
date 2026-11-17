@@ -24,7 +24,6 @@ class ProcessModpackCommit implements ShouldQueue
     public int $tries = 3;
 
     /**
-     * @param  int  $modpackId
      * @param  array<string, string>  $filesToPut  relativePath => locally staged file path (adds/modifies)
      * @param  array<int, string>  $pathsToDelete  relative paths to remove
      * @param  string  $message  commit message

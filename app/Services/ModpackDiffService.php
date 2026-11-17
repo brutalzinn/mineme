@@ -7,6 +7,7 @@ use App\Models\Commit;
 use App\Models\CommitFile;
 use App\Models\FileBlob;
 use App\Models\Modpack;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -100,7 +101,7 @@ class ModpackDiffService
 
     /**
      * @param  array<string, string>  $entries  path => hash
-     * @param  \Illuminate\Support\Collection<string, FileBlob>  $blobsByHash
+     * @param  Collection<string, FileBlob>  $blobsByHash
      * @return array<int, array{path: string, hash: string, size: int, url: string}>
      */
     protected function formatEntries(array $entries, $blobsByHash): array

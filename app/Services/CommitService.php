@@ -29,7 +29,7 @@ class CommitService
      * @param  array<string, string>  $filesToPut  path => local filesystem path to ingest (covers both adds and modifies)
      * @param  array<int, string>  $pathsToDelete  paths to remove from the tree
      *
-     * @throws NoChangesToCommitException  if the resulting snapshot is identical to the parent's
+     * @throws NoChangesToCommitException if the resulting snapshot is identical to the parent's
      */
     public function createCommit(Modpack $modpack, array $filesToPut, array $pathsToDelete, string $message): Commit
     {

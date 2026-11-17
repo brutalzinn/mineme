@@ -10,6 +10,7 @@ use App\Services\CommitService;
 use App\Services\SnapshotDiffer;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Mockery\MockInterface;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -155,7 +156,7 @@ it('rolls back completely if the transaction fails partway through', function ()
     $commitFileCountBefore = CommitFile::count();
     $headBefore = $this->modpack->head_commit_id;
 
-    /** @var CommitService&Mockery\MockInterface $service */
+    /** @var CommitService&MockInterface $service */
     $service = Mockery::mock(CommitService::class, [new BlobStore, new SnapshotDiffer])
         ->makePartial()
         ->shouldAllowMockingProtectedMethods();
