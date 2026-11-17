@@ -119,6 +119,12 @@
         box-shadow: inset -4px -4px 0 #a8a29e, inset 4px 4px 0 #fff;
     }
 
+    /* Destructive panel: same shape, red skin. */
+    .mc-panel-danger {
+        @apply bg-red-100 border-4 border-red-900 p-6;
+        box-shadow: inset -4px -4px 0 #fca5a5, inset 4px 4px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.35);
+    }
+
     /* Inventory slot: the sunken square that holds an item. */
     .mc-slot {
         @apply border-4 border-stone-800 bg-stone-300;

@@ -28,7 +28,7 @@
     x-init="init(@this, {{ $resetAfterUpload ? 'true' : 'false' }})"
     data-testid="files-step"
 >
-    <p class="text-sm text-gray-500 mb-2">
+    <p class="mc-hint mb-2">
         {!! $dropHelpText !!}
     </p>
 
@@ -36,25 +36,25 @@
         @dragover.prevent="dragging = true"
         @dragleave.prevent="dragging = false"
         @drop.prevent="dragging = false; handleDrop($event)"
-        :class="dragging ? 'border-indigo-500 bg-indigo-50' : 'border-gray-300'"
-        class="border-2 border-dashed rounded-lg p-10 text-center transition-colors"
+        :class="dragging ? 'mc-dropzone-active' : ''"
+        class="mc-dropzone"
         data-testid="drop-zone"
     >
-        <p class="text-gray-600" x-show="!uploading">Drop a folder here</p>
-        <p class="text-gray-600" x-show="uploading" x-cloak>
+        <p class="font-bold text-stone-700" x-show="!uploading">📦 Drop a folder here</p>
+        <p class="font-bold text-stone-700" x-show="uploading" x-cloak>
             Uploading&hellip; <span x-text="uploadProgress"></span>%
         </p>
 
-        <div class="mt-4 text-sm text-gray-500">or</div>
+        <div class="mt-4 text-sm text-stone-500">or</div>
 
-        <label class="mt-2 inline-block text-sm text-indigo-600 underline cursor-pointer">
+        <label class="mt-2 inline-block mc-link cursor-pointer">
             choose a folder
             <input type="file" webkitdirectory directory multiple class="hidden" @change="handleFolderPick($event)">
         </label>
 
-        <div class="mt-1 text-sm text-gray-500">
+        <div class="mt-1 text-sm text-stone-500">
             or
-            <label class="text-indigo-600 underline cursor-pointer">
+            <label class="mc-link cursor-pointer">
                 choose individual files
                 <input type="file" multiple class="hidden" @change="handleFilePick($event)">
             </label>
@@ -64,39 +64,39 @@
 
     <template x-if="pairs.length > 0">
         <div class="mt-4" data-testid="upload-progress">
-            <div class="h-2 bg-gray-200 rounded">
-                <div class="h-2 bg-indigo-500 rounded transition-all" :style="`width: ${uploadProgress}%`"></div>
+            <div class="mc-progress">
+                <div class="mc-progress-bar" :style="`width: ${uploadProgress}%`"></div>
             </div>
-            <ul class="mt-2 text-sm text-gray-700 max-h-48 overflow-y-auto" data-testid="staged-file-list">
+            <ul class="mt-2 text-sm text-stone-700 max-h-48 overflow-y-auto mc-panel-flat" data-testid="staged-file-list">
                 <template x-for="pair in pairs" :key="pair.relativePath">
                     <li class="flex justify-between gap-2 font-mono">
                         <span class="truncate" x-text="pair.relativePath"></span>
                         <span class="shrink-0"
-                              :class="pair.status === 'failed' ? 'text-red-600' : (pair.status === 'done' ? 'text-green-600' : 'text-gray-500')"
+                              :class="pair.status === 'failed' ? 'text-red-700 font-bold' : (pair.status === 'done' ? 'text-green-700 font-bold' : 'text-stone-500')"
                               :title="pair.error"
                               x-text="pair.status === 'failed' ? 'failed' : (pair.status === 'done' ? 'done' : filePercent(pair) + '%')"></span>
                     </li>
                 </template>
             </ul>
-            <button type="button" x-show="hasFailed && !uploading" @click="retryFailed()" class="mt-2 text-xs text-indigo-600 underline">
+            <button type="button" x-show="hasFailed && !uploading" @click="retryFailed()" class="mc-link mt-2 text-xs">
                 Retry failed
             </button>
         </div>
     </template>
 
     @unless ($resetAfterUpload)
-    <div class="mt-2 text-sm text-gray-600" data-testid="staged-count">
+    <div class="mt-2 text-sm text-stone-700 font-bold" data-testid="staged-count">
         Staged files on server: {{ count($stagedUploads) }}
     </div>
 
     @if (count($stagedUploads) > 0)
-        <button type="button" wire:click="clearStagedFiles" @click="pairs = []" class="mt-2 text-xs text-red-600 underline">
+        <button type="button" wire:click="clearStagedFiles" @click="pairs = []" class="mt-2 text-xs font-bold text-red-700 underline">
             Clear staged files
         </button>
     @endif
     @endunless
 
-    <p x-show="uploadError" x-text="uploadError" x-cloak class="mt-2 text-sm text-red-600" data-testid="upload-error"></p>
+    <p x-show="uploadError" x-text="uploadError" x-cloak class="mt-2 text-sm font-bold text-red-700" data-testid="upload-error"></p>
 
     <x-input-error :messages="$errors->get('stagedFiles')" class="mt-2" />
 </div>

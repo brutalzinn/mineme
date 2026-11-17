@@ -2,15 +2,13 @@
     <div class="py-10">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div class="flex flex-wrap items-center gap-3">
-                <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-stone !py-2 !text-sm">⬅ Back</a>
-                <h1 class="mc-title text-3xl text-white flex-1" style="text-shadow:3px 3px 0 #000">{{ $modpack->name }}</h1>
+                <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⬅ Back</a>
+                <h1 class="mc-title text-3xl text-white flex-1 mc-shadow-text">{{ $modpack->name }}</h1>
                 <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green" data-testid="edit-modpack-link">📁 Change files</a>
                 <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone">⚙️ Edit</a>
             </div>
 
-            @if (session('status'))
-                <div class="mc-panel" data-testid="flash-status">{{ session('status') }}</div>
-            @endif
+            <x-flash />
 
             <div class="mc-panel">
                 @if ($modpack->description)
@@ -26,7 +24,11 @@
             <div class="mc-panel">
                 <h2 class="mc-title text-xl mb-3">Files ({{ count($files) }})</h2>
                 @if (count($files) === 0)
-                    <p class="text-stone-600">No files yet. Press "Change files" to add some.</p>
+                    <div class="mc-empty">
+                        <p class="text-3xl">📂</p>
+                        <p class="mc-empty-title">No files yet.</p>
+                        <p class="text-sm">Press "Change files" to add some.</p>
+                    </div>
                 @else
                     <ul class="divide-y-2 divide-stone-300">
                         @foreach ($files as $file)
@@ -51,18 +53,22 @@
                             <span class="font-mono">{{ $commit->id }}</span>
                             · ➕ {{ $commit->added_count }} added · ✏️ {{ $commit->modified_count }} changed
                             @if ($commit->id === $modpack->head_commit_id)
-                                · <span class="font-bold text-green-700">current</span>
+                                · <span class="mc-badge mc-badge-green">current</span>
                             @elseif ($modpack->user_id === auth()->id())
                                 <form method="POST" action="{{ route('modpacks.rollback', ['slug' => $modpack->slug, 'commit' => $commit->id]) }}" class="inline"
                                       onsubmit="return confirm('Roll the pack back to {{ $commit->id }}? Players will sync to this version on next launch. History is kept.')">
                                     @csrf
-                                    <button type="submit" class="ml-2 underline text-amber-700" data-testid="rollback-{{ $commit->id }}">⏪ Roll back to this</button>
+                                    <button type="submit" class="ml-2 mc-link" data-testid="rollback-{{ $commit->id }}">⏪ Roll back to this</button>
                                 </form>
                             @endif
                         </div>
                     </div>
                 @empty
-                    <p class="text-stone-600">No versions yet.</p>
+                    <div class="mc-empty">
+                        <p class="text-3xl">🕒</p>
+                        <p class="mc-empty-title">No versions yet.</p>
+                        <p class="text-sm">Your first publish will show up here.</p>
+                    </div>
                 @endforelse
             </div>
         </div>

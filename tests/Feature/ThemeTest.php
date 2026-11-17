@@ -1,6 +1,9 @@
 <?php
 
+use App\Livewire\ModpackWizard;
+use App\Models\Modpack;
 use App\Models\User;
+use Livewire\Livewire;
 
 /*
  * Guards the "every page wears the Minecraft theme" requirement: the shell,
@@ -35,6 +38,45 @@ it('renders the profile area in the Minecraft theme', function () {
         ->assertSee('Profile Information')
         ->assertSee('Update Password')
         ->assertSee('Delete Account');
+});
+
+it('renders the creator pages in the Minecraft theme', function () {
+    $user = User::factory()->create();
+    $pack = Modpack::create([
+        'user_id' => $user->id,
+        'name' => 'Themed Pack',
+        'slug' => 'themed-pack',
+        'loader_type' => 'forge',
+        'mc_version' => '1.20.1',
+    ]);
+
+    foreach ([
+        route('modpacks.create'),
+        route('modpacks.edit', $pack->slug),
+        route('modpacks.settings', $pack->slug),
+        route('modpacks.show', $pack->slug),
+    ] as $url) {
+        $this->actingAs($user)->get($url)
+            ->assertOk()
+            ->assertSee('mc-panel', false)
+            ->assertDontSee('style="text-shadow', false)
+            ->assertDontSee('sm:rounded-lg', false);
+    }
+});
+
+it('renders a themed flash message', function () {
+    $this->blade('<x-flash :status="$status" />', ['status' => 'Saved!'])
+        ->assertSee('Saved!')
+        ->assertSee('mc-alert-success', false)
+        ->assertSee('data-testid="flash"', false);
+});
+
+it('disables publishing actions while they run', function () {
+    $user = User::factory()->create();
+
+    Livewire::actingAs($user)->test(ModpackWizard::class)
+        ->set('step', 6)
+        ->assertSeeHtml('wire:loading.attr="disabled"');
 });
 
 it('renders the authenticated shell with the hotbar nav and footer', function () {

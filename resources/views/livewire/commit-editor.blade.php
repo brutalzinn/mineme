@@ -8,22 +8,23 @@
 
 <div class="py-8">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h1 class="mc-title text-2xl text-white mb-6" style="text-shadow:3px 3px 0 #000">
+        <h1 class="mc-title text-2xl text-white mb-6 mc-shadow-text">
             File manager · {{ $modpack->name }}
         </h1>
 
         @if ($commitJobId)
             <div class="mc-panel" wire:poll.2s="checkCommitJobStatus" data-testid="publishing-panel">
                 @if ($publishError)
-                    <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded mb-4" data-testid="publish-error">
-                        <strong>Publish failed:</strong> {{ $publishError }}
+                    <div class="mc-alert mc-alert-error mb-4" data-testid="publish-error">
+                        <span aria-hidden="true">⛔</span>
+                        <span><strong>Publish failed:</strong> {{ $publishError }}</span>
                     </div>
-                    <button type="button" wire:click="$set('commitJobId', null)" class="text-sm text-indigo-600 underline">
-                        Back to editing
+                    <button type="button" wire:click="$set('commitJobId', null)" class="mc-link text-sm">
+                        ⬅ Back to editing
                     </button>
                 @else
-                    <div class="flex items-center gap-3 text-gray-700" data-testid="publish-processing">
-                        <svg class="animate-spin h-5 w-5" viewBox="0 0 24 24" fill="none">
+                    <div class="flex items-center gap-3 text-stone-700" data-testid="publish-processing">
+                        <svg class="mc-spin h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
@@ -32,7 +33,7 @@
                 @endif
             </div>
         @else
-            <div class="mc-panel !p-0 flex flex-col md:flex-row min-h-[28rem]">
+            <div class="mc-panel p-0 flex flex-col md:flex-row min-h-[28rem]">
                 {{-- Folder tree --}}
                 <nav class="md:w-64 shrink-0 border-b-4 md:border-b-0 md:border-r-4 border-stone-800 p-3 text-sm overflow-x-auto" data-testid="folder-tree">
                     <button type="button" wire:click="openFolder('')"
@@ -64,20 +65,23 @@
                         </div>
                         <button type="button"
                             x-on:click="let name = prompt('New folder name'); if (name) { $wire.createFolder(name) }"
-                            class="text-sm px-3 py-1 border-2 border-stone-800 bg-white hover:bg-stone-100"
+                            class="mc-btn mc-btn-stone mc-btn-sm"
                             data-testid="new-folder-button">
                             📁 New folder
                         </button>
                     </div>
 
                     @if ($notice)
-                        <div class="bg-green-50 border border-green-300 text-green-800 px-3 py-2 text-sm mb-3" data-testid="file-manager-notice">{{ $notice }}</div>
+                        <div class="mc-alert mc-alert-success mb-3 text-sm" data-testid="file-manager-notice">
+                            <span aria-hidden="true">✅</span>
+                            <span>{{ $notice }}</span>
+                        </div>
                     @endif
                     <x-input-error :messages="$errors->get('fileManager')" class="mb-3" data-testid="file-manager-error" />
 
-                    <table class="w-full text-sm" data-testid="current-files-list">
+                    <table class="mc-table" data-testid="current-files-list">
                         <thead>
-                            <tr class="text-left text-stone-500 border-b-2 border-stone-300">
+                            <tr class="text-left text-stone-500">
                                 <th class="py-1">Name</th>
                                 <th class="py-1 w-24 text-right">Size</th>
                                 <th class="py-1 text-right">Actions</th>
@@ -109,18 +113,18 @@
                                     <td class="py-1 font-mono break-all">
                                         📄 {{ ModpackPath::basename($path) }}
                                         @if ($entry['status'] === 'new')
-                                            <span class="ml-1 text-xs px-1 bg-green-200 text-green-900" data-testid="status-badge">new</span>
+                                            <span class="ml-1 mc-badge mc-badge-green" data-testid="status-badge">new</span>
                                         @elseif ($entry['status'] === 'modified')
-                                            <span class="ml-1 text-xs px-1 bg-amber-200 text-amber-900" data-testid="status-badge">modified</span>
+                                            <span class="ml-1 mc-badge mc-badge-amber" data-testid="status-badge">modified</span>
                                         @endif
                                     </td>
                                     <td class="py-1 text-right text-stone-500 whitespace-nowrap">{{ Illuminate\Support\Number::fileSize($entry['size']) }}</td>
                                     <td class="py-1 text-right whitespace-nowrap space-x-2 text-xs">
                                         @if (CommitEditor::isEditable($path))
-                                            <button type="button" wire:click="openEditor({{ Js::from($path) }})" class="text-sky-700 underline" data-testid="edit-button">Edit</button>
+                                            <button type="button" wire:click="openEditor({{ Js::from($path) }})" class="mc-link" data-testid="edit-button">Edit</button>
                                         @endif
                                         @if (str_ends_with(strtolower($path), '.zip'))
-                                            <button type="button" wire:click="extractZip({{ Js::from($path) }})" class="text-sky-700 underline" data-testid="extract-button">Extract</button>
+                                            <button type="button" wire:click="extractZip({{ Js::from($path) }})" class="mc-link" data-testid="extract-button">Extract</button>
                                         @endif
                                         @include('livewire.partials.file-manager-actions', ['path' => $path])
                                     </td>
@@ -128,7 +132,13 @@
                             @endforeach
 
                             @if ($entries['folders'] === [] && $entries['files'] === [])
-                                <tr><td colspan="3" class="py-4 text-center text-stone-500">This folder is empty - upload files below.</td></tr>
+                                <tr><td colspan="3" class="py-4">
+                                    <div class="mc-empty">
+                                        <p class="text-2xl">📂</p>
+                                        <p class="mc-empty-title">This folder is empty</p>
+                                        <p class="text-sm">Upload files below.</p>
+                                    </div>
+                                </td></tr>
                             @endif
                         </tbody>
                     </table>
@@ -151,7 +161,7 @@
                         <span class="text-green-700 font-bold">{{ $changeCounts['add'] }} added</span>,
                         <span class="text-amber-700 font-bold">{{ $changeCounts['modify'] }} modified</span>,
                         <span class="text-red-700 font-bold">{{ $changeCounts['delete'] }} deleted</span>.
-                        <button type="button" wire:click="resetChanges" wire:confirm="Discard all pending changes?" class="ml-2 underline text-stone-600" data-testid="reset-changes-button">Discard all</button>
+                        <button type="button" wire:click="resetChanges" wire:confirm="Discard all pending changes?" class="ml-2 mc-link" data-testid="reset-changes-button">Discard all</button>
                     @else
                         No pending changes.
                     @endif
@@ -162,8 +172,8 @@
 
                 <x-input-error :messages="$errors->get('publish')" class="mt-4" />
 
-                <div class="mt-4 flex justify-between items-center">
-                    <a href="{{ route('modpacks.show', $modpack->slug) }}" class="text-sm text-gray-600 underline">Cancel</a>
+                <div class="mt-4 flex flex-wrap justify-between items-center gap-3">
+                    <a href="{{ route('modpacks.show', $modpack->slug) }}" class="mc-link text-sm">⬅ Cancel</a>
                     <button type="button" wire:click="publish" wire:loading.attr="disabled" wire:target="publish"
                         class="mc-btn mc-btn-green disabled:opacity-50" data-testid="publish-button">
                         <span wire:loading.remove wire:target="publish">Publish changes</span>
@@ -181,12 +191,12 @@
                             <button type="button" wire:click="closeEditor" class="text-xl leading-none" aria-label="Close">✕</button>
                         </div>
                         <textarea wire:model="editorContent" spellcheck="false"
-                            class="flex-1 min-h-[50vh] w-full font-mono text-sm border-2 border-stone-700 p-2"
+                            class="flex-1 min-h-[50vh] w-full font-mono text-sm mc-input"
                             data-testid="editor-textarea"></textarea>
                         <x-input-error :messages="$errors->get('editorContent')" class="mt-2" />
-                        <div class="mt-3 flex justify-end gap-2">
-                            <button type="button" wire:click="closeEditor" class="px-4 py-2 border-2 border-stone-800 bg-white">Cancel</button>
-                            <button type="button" wire:click="saveEditor" class="mc-btn mc-btn-green !py-2" data-testid="editor-save-button">Save</button>
+                        <div class="mt-3 flex flex-wrap justify-end gap-2">
+                            <button type="button" wire:click="closeEditor" class="mc-btn mc-btn-stone">Cancel</button>
+                            <button type="button" wire:click="saveEditor" class="mc-btn mc-btn-green" data-testid="editor-save-button">Save</button>
                         </div>
                     </div>
                 </div>

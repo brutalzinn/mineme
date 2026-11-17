@@ -1,24 +1,30 @@
 <div>
-    @if (session('status'))
-        <div class="mc-panel mb-6 !bg-green-100 text-green-900 font-bold" data-testid="status">{{ session('status') }}</div>
-    @endif
+    <x-flash class="mb-6" />
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h1 class="mc-title text-3xl text-white" style="text-shadow:3px 3px 0 #000">My Modpacks</h1>
+        <h1 class="mc-title text-3xl text-white mc-shadow-text">My Modpacks</h1>
         <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green text-lg">➕ New Modpack</a>
     </div>
 
     @if ($modpacks->isEmpty() && $search === '')
         <div class="mc-panel text-center">
-            <p class="text-2xl mb-2">📦</p>
-            <p class="text-lg font-bold mb-4">You have no modpacks yet.</p>
-            <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green">Make my first modpack</a>
+            <div class="mc-empty">
+                <p class="text-4xl">📦</p>
+                <p class="mc-empty-title">You have no modpacks yet.</p>
+                <p class="mb-4">Create one, drop your files in, and your friends stay in sync.</p>
+                <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green">Make my first modpack</a>
+            </div>
         </div>
     @else
         <input type="search" wire:model.live.debounce.300ms="search" placeholder="🔍 Find a modpack..." class="mc-input mb-6">
 
         @if ($modpacks->isEmpty())
-            <div class="mc-panel text-center font-bold">No modpack called "{{ $search }}".</div>
+            <div class="mc-panel">
+                <div class="mc-empty">
+                    <p class="text-3xl">🔍</p>
+                    <p class="mc-empty-title">No modpack called "{{ $search }}".</p>
+                </div>
+            </div>
         @endif
 
         <div class="grid gap-6 sm:grid-cols-2">
@@ -26,9 +32,9 @@
                 <div class="mc-panel flex flex-col" wire:key="pack-{{ $modpack->id }}" data-testid="modpack-card">
                     <div class="flex gap-4 items-start mb-4">
                         @if ($modpack->cover_image)
-                            <img src="{{ Storage::disk('public')->url($modpack->cover_image) }}" alt="" class="w-16 h-16 object-cover border-4 border-stone-800" style="image-rendering:pixelated">
+                            <img src="{{ Storage::disk('public')->url($modpack->cover_image) }}" alt="" class="w-16 h-16 object-cover mc-pixel">
                         @else
-                            <div class="w-16 h-16 border-4 border-stone-800 bg-amber-700 flex items-center justify-center text-3xl">📦</div>
+                            <div class="w-16 h-16 mc-slot flex items-center justify-center text-3xl">📦</div>
                         @endif
                         <div class="min-w-0">
                             <h2 class="mc-title text-xl truncate">{{ $modpack->name }}</h2>
@@ -36,10 +42,10 @@
                             <p class="text-sm text-stone-600">{{ $modpack->commits_count }} {{ Str::plural('version', $modpack->commits_count) }}</p>
                         </div>
                     </div>
-                    <div class="mt-auto grid grid-cols-3 gap-2">
-                        <a href="{{ route('modpacks.show', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-blue !px-2 !text-sm">👀 Open</a>
-                        <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green !px-2 !text-sm">📁 Files</a>
-                        <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone !px-2 !text-sm">⚙️ Edit</a>
+                    <div class="mt-auto grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <a href="{{ route('modpacks.show', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-blue mc-btn-sm">👀 Open</a>
+                        <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green mc-btn-sm">📁 Files</a>
+                        <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⚙️ Edit</a>
                     </div>
                 </div>
             @endforeach

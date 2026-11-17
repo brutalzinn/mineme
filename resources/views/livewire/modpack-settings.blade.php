@@ -1,13 +1,11 @@
 <div class="py-10" x-data="{ confirmDelete: false }">
     <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-stone !py-2 !text-sm">⬅ Back</a>
+        <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⬅ Back</a>
+
+        <x-flash class="mb-0" />
 
         <form wire:submit="save" class="mc-panel space-y-5">
             <h1 class="mc-title text-2xl">Edit {{ $modpack->name }}</h1>
-
-            @if (session('status'))
-                <div class="border-4 border-green-700 bg-green-100 text-green-900 font-bold px-4 py-2" data-testid="status">✅ {{ session('status') }}</div>
-            @endif
 
             <div>
                 <label for="name" class="block font-bold mb-1">Name</label>
@@ -31,31 +29,31 @@
                 <span class="block font-bold mb-1">Picture</span>
                 <div class="flex items-center gap-4">
                     @if ($coverImage)
-                        <img src="{{ $coverImage->temporaryUrl() }}" alt="" class="w-20 h-20 object-cover border-4 border-stone-800">
+                        <img src="{{ $coverImage->temporaryUrl() }}" alt="" class="w-20 h-20 object-cover mc-pixel">
                     @elseif ($modpack->cover_image && ! $removeCover)
-                        <img src="{{ Storage::disk('public')->url($modpack->cover_image) }}" alt="" class="w-20 h-20 object-cover border-4 border-stone-800">
+                        <img src="{{ Storage::disk('public')->url($modpack->cover_image) }}" alt="" class="w-20 h-20 object-cover mc-pixel">
                     @else
-                        <div class="w-20 h-20 border-4 border-stone-800 bg-amber-700 flex items-center justify-center text-3xl">📦</div>
+                        <div class="w-20 h-20 mc-slot flex items-center justify-center text-3xl">📦</div>
                     @endif
                     <div class="space-y-2">
-                        <label class="mc-btn mc-btn-blue !py-2 !text-sm">
+                        <label class="mc-btn mc-btn-blue mc-btn-sm">
                             🖼️ Choose picture
                             <input type="file" wire:model="coverImage" accept="image/*" class="hidden">
                         </label>
                         @if ($modpack->cover_image && ! $coverImage)
-                            <label class="flex items-center gap-2 text-sm"><input type="checkbox" wire:model.live="removeCover"> Remove picture</label>
+                            <label class="flex items-center gap-2 text-sm font-bold cursor-pointer"><input type="checkbox" wire:model.live="removeCover" class="mc-checkbox"> Remove picture</label>
                         @endif
                     </div>
                 </div>
                 <x-input-error :messages="$errors->get('coverImage')" class="mt-1" />
             </div>
 
-            <p class="text-sm text-stone-600">Players connect with the code <code class="font-mono bg-stone-200 px-1">{{ $modpack->slug }}</code>. It never changes.</p>
+            <p class="mc-hint">Players connect with the code <code class="font-mono bg-stone-200 px-1 border border-stone-400">{{ $modpack->slug }}</code>. It never changes.</p>
 
             <button type="submit" class="mc-btn mc-btn-green w-full text-lg" wire:loading.attr="disabled">💾 Save</button>
         </form>
 
-        <div class="mc-panel !bg-red-50">
+        <div class="mc-panel mc-panel-danger" data-testid="danger-zone">
             <h2 class="mc-title text-xl text-red-700 mb-2">Danger zone</h2>
             <p class="mb-4">Deleting removes this modpack and all its versions. You can't undo it.</p>
 
