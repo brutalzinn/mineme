@@ -8,6 +8,9 @@
 
     Expects (optional):
     - $dropHelpText: string - instructional copy shown above the drop zone.
+    - $resetAfterUpload: bool - the host ingests each upload immediately
+      (file manager), so the widget forgets files after each batch and the
+      staged list/counter is hidden.
 
     Expects on the host Livewire component:
     - public array $stagedFiles (WithFileUploads)
@@ -15,11 +18,12 @@
     - public function setStagedPaths(array $paths): void
     - public function clearStagedFiles(): void
 --}}
+@php($resetAfterUpload ??= false)
 @php($dropHelpText ??= "Drag your modpack's root folder here (the one containing <code>mods/</code>, <code>config/</code>, etc.). The dropped folder's own name is stripped - everything inside it becomes the pack's file tree (e.g. dropping a folder that contains <code>mods/foo.jar</code> stages it at <code>mods/foo.jar</code>).")
 
 <div
     x-data="modpackFileDrop()"
-    x-init="init(@this)"
+    x-init="init(@this, {{ $resetAfterUpload ? 'true' : 'false' }})"
     data-testid="files-step"
 >
     <p class="text-sm text-gray-500 mb-2">
@@ -56,6 +60,7 @@
         </div>
     </div>
 
+    @unless ($resetAfterUpload)
     <template x-if="pairs.length > 0">
         <ul class="mt-4 text-sm text-gray-700 max-h-48 overflow-y-auto" data-testid="staged-file-list">
             <template x-for="pair in pairs" :key="pair.relativePath">
@@ -73,6 +78,7 @@
             Clear staged files
         </button>
     @endif
+    @endunless
 
     <p x-show="uploadError" x-text="uploadError" x-cloak class="mt-2 text-sm text-red-600" data-testid="upload-error"></p>
 

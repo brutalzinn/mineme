@@ -23,8 +23,16 @@ export function modpackFileDrop() {
         uploadError: '',
         pairs: [], // {file, relativePath}
 
-        init(wireComponent) {
+        resetAfterUpload: false,
+
+        /**
+         * @param resetAfterUpload when true (file manager), every upload is a
+         *   separate batch: the server ingests it straight away, so pairs are
+         *   cleared instead of being re-sent with the next upload.
+         */
+        init(wireComponent, resetAfterUpload = false) {
             wire = wireComponent;
+            this.resetAfterUpload = resetAfterUpload;
         },
 
         /**
@@ -176,6 +184,9 @@ export function modpackFileDrop() {
                 () => {
                     this.uploading = false;
                     this.uploadProgress = 100;
+                    if (this.resetAfterUpload) {
+                        this.pairs = [];
+                    }
                 },
                 () => {
                     this.uploading = false;

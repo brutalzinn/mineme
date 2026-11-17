@@ -8,8 +8,10 @@ use App\Models\CommitJob;
 use App\Models\FileBlob;
 use App\Models\Modpack;
 use App\Models\User;
+use App\Services\CommitService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 function makeModpackWithHeadCommit(User $owner): array
@@ -62,6 +64,32 @@ function makeModpackWithHeadCommit(User $owner): array
     return [$modpack, $commit];
 }
 
+/**
+ * @param  array<string, string>  $files  path => content
+ */
+function makeModpackWithRealBlobs(User $owner, array $files): array
+{
+    $modpack = Modpack::create([
+        'user_id' => $owner->id,
+        'name' => 'Real Pack',
+        'slug' => 'real-pack',
+        'loader_type' => 'forge',
+        'mc_version' => '1.20.1',
+    ]);
+
+    $localFiles = [];
+
+    foreach ($files as $path => $content) {
+        $local = tempnam(sys_get_temp_dir(), 'blob');
+        file_put_contents($local, $content);
+        $localFiles[$path] = $local;
+    }
+
+    $commit = app(CommitService::class)->createCommit($modpack, $localFiles, [], 'initial');
+
+    return [$modpack->fresh(), $commit];
+}
+
 beforeEach(function () {
     $this->owner = User::factory()->create();
 });
@@ -73,39 +101,42 @@ it('shows the current head commit files and only the owner can access it', funct
 
     Livewire::actingAs($this->owner)
         ->test(CommitEditor::class, ['slug' => $modpack->slug])
-        ->assertSee('mods/a.jar')
-        ->assertSee('config/b.cfg');
+        ->assertSeeHtml('data-path="mods"')
+        ->assertSeeHtml('data-path="config"')
+        ->call('openFolder', 'config')
+        ->assertSeeHtml('data-path="config/b.cfg"')
+        ->assertDontSeeHtml('data-path="mods/a.jar"');
 
     $this->actingAs($other)
         ->get(route('modpacks.edit', $modpack->slug))
         ->assertForbidden();
 });
 
-it('toggling delete on a path marks it and toggling again undoes it', function () {
+it('deleting a file stages a delete and resetChanges restores it', function () {
     [$modpack] = makeModpackWithHeadCommit($this->owner);
 
     $component = Livewire::actingAs($this->owner)
-        ->test(CommitEditor::class, ['slug' => $modpack->slug]);
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('deleteEntry', 'mods/a.jar');
 
-    $component->assertSet('pathsMarkedForDeletion', []);
+    expect($component->instance()->pendingChanges()['delete'])->toBe(['mods/a.jar']);
 
-    $component->call('toggleDelete', 'mods/a.jar')
-        ->assertSet('pathsMarkedForDeletion', ['mods/a.jar']);
+    $component->call('resetChanges');
 
-    $component->call('toggleDelete', 'mods/a.jar')
-        ->assertSet('pathsMarkedForDeletion', []);
+    expect($component->instance()->pendingChanges())->toBe(['add' => [], 'modify' => [], 'delete' => []]);
 });
 
-it('dispatches ProcessModpackCommit with the marked deletion and the added file, without running it', function () {
+it('dispatches ProcessModpackCommit with the deletion and the file uploaded into the open folder, without running it', function () {
     Queue::fake();
 
     [$modpack, $headCommit] = makeModpackWithHeadCommit($this->owner);
 
     $component = Livewire::actingAs($this->owner)
         ->test(CommitEditor::class, ['slug' => $modpack->slug])
-        ->call('toggleDelete', 'config/b.cfg')
+        ->call('deleteEntry', 'config/b.cfg')
+        ->call('openFolder', 'mods')
+        ->call('setStagedPaths', ['c.jar'])
         ->set('stagedFiles', [UploadedFile::fake()->create('c.jar', 10)])
-        ->call('setStagedPaths', ['mods/c.jar'])
         ->set('message', 'add c, remove b')
         ->call('publish');
 
@@ -122,11 +153,115 @@ it('dispatches ProcessModpackCommit with the marked deletion and the added file,
             && $job->commitJobId === $commitJob->id
             && $job->pathsToDelete === ['config/b.cfg']
             && array_keys($job->filesToPut) === ['mods/c.jar']
-            && is_string($job->filesToPut['mods/c.jar'])
+            && is_file($job->filesToPut['mods/c.jar'])
             && $job->message === 'add c, remove b';
     });
 
     $component->assertSet('commitJobId', $commitJob->id);
+});
+
+it('renaming and moving produce a delete plus an add of the same content', function () {
+    Storage::fake('public');
+    [$modpack, $headCommit] = makeModpackWithRealBlobs($this->owner, [
+        'mods/a.jar' => 'jar bytes',
+        'config/b.cfg' => 'b=1',
+    ]);
+
+    Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('renameEntry', 'mods/a.jar', 'renamed.jar')
+        ->call('moveEntry', 'config', 'settings')
+        ->call('publish')
+        ->assertHasNoErrors();
+
+    $commit = $modpack->fresh()->headCommit;
+    expect($commit->id)->not->toBe($headCommit->id);
+
+    $files = CommitFile::where('commit_id', $commit->id)->pluck('file_hash', 'file_path')->all();
+    expect($files)->toBe([
+        'mods/renamed.jar' => sha1('jar bytes'),
+        'settings/config/b.cfg' => sha1('b=1'),
+    ]);
+});
+
+it('rejects renames that escape the pack or collide with an existing path', function () {
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('renameEntry', 'mods/a.jar', '../../evil.jar')
+        ->assertHasErrors('fileManager')
+        ->call('moveEntry', 'mods/a.jar', '../outside')
+        ->assertHasErrors('fileManager')
+        ->call('moveEntry', 'config/b.cfg', 'mods')
+        ->call('moveEntry', 'mods/b.cfg', 'config');
+
+    expect(array_keys($component->get('tree')))->toBe(['config/b.cfg', 'mods/a.jar']);
+});
+
+it('creates empty folders and deletes a folder with everything inside it', function () {
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('createFolder', 'resourcepacks')
+        ->assertSet('extraFolders', ['resourcepacks'])
+        ->call('deleteEntry', 'mods');
+
+    expect(array_keys($component->get('tree')))->toBe(['config/b.cfg']);
+    expect($component->instance()->allFolders())->toBe(['config', 'resourcepacks']);
+});
+
+it('extracts an uploaded zip in place and skips zip-slip entries', function () {
+    Queue::fake();
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+
+    $zipPath = tempnam(sys_get_temp_dir(), 'zip');
+    $zip = new ZipArchive;
+    $zip->open($zipPath, ZipArchive::OVERWRITE);
+    $zip->addFromString('pack/pack.mcmeta', '{"pack":{}}');
+    $zip->addFromString('../../escape.txt', 'nope');
+    $zip->addFromString('/abs.txt', 'nope');
+    $zip->close();
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('openFolder', 'config')
+        ->call('setStagedPaths', ['bundle.zip'])
+        ->set('stagedFiles', [UploadedFile::fake()->createWithContent('bundle.zip', file_get_contents($zipPath))])
+        ->call('extractZip', 'config/bundle.zip');
+
+    expect(array_keys($component->get('tree')))->toBe(['config/b.cfg', 'config/pack/pack.mcmeta', 'mods/a.jar']);
+    expect($component->get('notice'))->toContain('Skipped unsafe entries');
+});
+
+it('saving the text editor stages a modify with the new content', function () {
+    Storage::fake('public');
+    Queue::fake();
+    [$modpack] = makeModpackWithRealBlobs($this->owner, ['config/b.cfg' => 'b=1']);
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('openEditor', 'config/b.cfg')
+        ->assertSet('editorContent', 'b=1')
+        ->set('editorContent', 'b=2')
+        ->call('saveEditor')
+        ->assertSet('editingPath', null)
+        ->call('publish');
+
+    Queue::assertPushed(ProcessModpackCommit::class, fn (ProcessModpackCommit $job) => $job->pathsToDelete === []
+        && array_keys($job->filesToPut) === ['config/b.cfg']
+        && file_get_contents($job->filesToPut['config/b.cfg']) === 'b=2');
+});
+
+it('refuses to open binary-extension files in the editor', function () {
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+
+    Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('openEditor', 'mods/a.jar')
+        ->assertHasErrors('fileManager')
+        ->assertSet('editingPath', null);
 });
 
 it('refuses to publish when nothing was changed (no staged files, no deletions)', function () {

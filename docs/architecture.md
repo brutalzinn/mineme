@@ -34,7 +34,9 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 ## Publish flow (web UI)
 
 1. The creator uses `ModpackWizard` (`/modpacks/create`) or `CommitEditor` (`/modpacks/{slug}/edit`). Both are Livewire components that use `WithFileUploads`.
-2. On publish, the component copies uploads out of Livewire's temporary storage into `storage/app/mineme-staging/{uuid}/<relative path>`. It then creates a `CommitJob` with status pending and dispatches `ProcessModpackCommit`.
+   - `CommitEditor` is a cPanel-style file manager: a folder tree, a file list for the open folder, create/delete folders, rename/move/delete, uploads into the open folder, in-place `.zip` extraction, and a textarea editor for text files (`CommitEditor::TEXT_EXTENSIONS`, up to 1 MB). Every edit changes an in-memory working tree (`$tree`: path => hash/size/staged file), and nothing is persisted until publish. Unchanged or moved files keep pointing at their existing blob. Uploads, extracted entries and edited text are copied into `storage/app/mineme-staging/{uuid}/` right away. On publish the tree is diffed against the head snapshot: blob-backed adds (moves and renames) pass the blob's own file to `CommitService`, which deduplicates it.
+   - All user-supplied paths (upload paths, names, move targets, zip entry names) go through `App\Support\ModpackPath::normalize`, which rejects empty paths, absolute paths, drive letters, backslashes, NUL and `..`. Zip entries are streamed into staging, never `extractTo`'d. Unsafe entries are skipped and reported. There is a limit of 5000 entries and 1 GB uncompressed.
+2. On publish, the wizard copies uploads out of Livewire's temporary storage into `storage/app/mineme-staging/{uuid}/<relative path>`. It then creates a `CommitJob` with status pending and dispatches `ProcessModpackCommit`.
 3. The job, which runs on the database queue, calls `CommitService` and updates the `CommitJob` row.
 4. The UI polls `checkCommitJobStatus()` until the job is done or failed.
 
