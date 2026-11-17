@@ -32,6 +32,17 @@ composer test                                   # whole Pest suite
 
 Tests under `Feature/` and `Unit/Services/` use `RefreshDatabase` on in-memory SQLite, with the queue set to `sync`.
 
+### Browser tests (Laravel Dusk)
+
+`tests/Browser/` holds Dusk tests that drive headless Chrome against a running server. `composer test` does not run them. `ModpackWizardEndToEndTest` registers a user, uploads `tests/Browser/fixtures/demo-pack/` through the wizard's folder picker, publishes, and checks that the sync API serves the files.
+
+One-time setup: install Google Chrome in WSL, run `php artisan dusk:chrome-driver --detect`, and create `.env.dusk.local` (gitignored) with `APP_URL=http://127.0.0.1:8001`, `DB_CONNECTION=sqlite`, an absolute `DB_DATABASE` pointing at an empty `database/dusk.sqlite`, and `QUEUE_CONNECTION=sync`.
+
+```sh
+php artisan serve --host=127.0.0.1 --port=8001 &   # Dusk swaps in .env.dusk.local while it runs
+php artisan dusk
+```
+
 ## Forge mod
 
 ```sh

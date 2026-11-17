@@ -27,3 +27,6 @@ Thumbs.db
 /.playwright-mcp
 
 .env.docker
+
+.env.dusk.local
+/database/dusk.sqlite

@@ -26,6 +26,7 @@ composer test                           # or ./vendor/bin/pest
 ./vendor/bin/pest tests/Feature/Api/ModpackDiffApiTest.php
 ./vendor/bin/pest --filter="some test name"
 ./vendor/bin/pint                       # code style
+php artisan dusk                        # browser tests; needs `php artisan serve --port=8001` + .env.dusk.local (see docs/development.md)
 php artisan app:seed-demo-modpack       # creates slug `demo-pack` with one commit
 php artisan app:create-demo-commit update|remove   # advances demo-pack to test incremental sync
 ```
