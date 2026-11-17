@@ -2,17 +2,331 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Blocky, Minecraft-inspired look (original styles, no game assets). */
+/*
+ * Blocky, Minecraft-inspired design system (original styles, no game assets).
+ *
+ * Every page uses these classes instead of one-off Tailwind + inline styles, so
+ * the whole app (creator flow, auth, profile, shell) stays visually consistent.
+ * Conventions:
+ *   - 4px borders and hard (never blurred) shadows: the "block" look.
+ *   - bevel = inset highlight (top-left) + inset shade (bottom-right).
+ *   - Silkscreen for titles and buttons, Figtree for body copy.
+ */
+
+@layer base {
+    :root {
+        --mc-grass: #7a8b5a;
+        --mc-grass-dark: #5f6e45;
+        --mc-stone: #a8a29e;
+        --mc-stone-dark: #57534e;
+        --mc-wood: #a0723f;
+        --mc-dirt: #8b5e3c;
+        --mc-emerald: #3f8f4f;
+        --mc-gold: #f2c14e;
+        --mc-redstone: #b3312f;
+        --mc-diamond: #4a9ec9;
+    }
+
+    ::selection {
+        @apply bg-emerald-700 text-white;
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--mc-gold);
+        outline-offset: 2px;
+    }
+}
+
 @layer components {
-    .mc-bg { background-color: #7a8b5a; background-image: linear-gradient(45deg, rgba(0,0,0,.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.05) 75%), linear-gradient(45deg, rgba(0,0,0,.05) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.05) 75%); background-size: 32px 32px; background-position: 0 0, 16px 16px; }
-    .mc-title { font-family: 'Silkscreen', monospace; letter-spacing: .03em; }
-    .mc-panel { @apply bg-stone-100 border-4 border-stone-800 p-6; box-shadow: inset -4px -4px 0 #a8a29e, inset 4px 4px 0 #fff, 6px 6px 0 rgba(0,0,0,.35); }
-    .mc-btn { @apply inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-bold text-white border-4 border-stone-900 cursor-pointer select-none; font-family: 'Silkscreen', monospace; text-shadow: 2px 2px 0 rgba(0,0,0,.5); box-shadow: inset -4px -4px 0 rgba(0,0,0,.3), inset 4px 4px 0 rgba(255,255,255,.3); }
-    .mc-btn:hover { filter: brightness(1.1); }
-    .mc-btn:active { box-shadow: inset 4px 4px 0 rgba(0,0,0,.3); }
+    /* ---------------------------------------------------------------- world */
+
+    .mc-bg {
+        background-color: var(--mc-grass);
+        background-image:
+            linear-gradient(45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.05) 75%),
+            linear-gradient(45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%, transparent 75%, rgba(0, 0, 0, 0.05) 75%);
+        background-size: 32px 32px;
+        background-position: 0 0, 16px 16px;
+    }
+
+    .mc-bg-dark {
+        background-color: #2b2b2b;
+        background-image:
+            linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+            linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+        background-size: 32px 32px;
+        background-position: 0 0, 16px 16px;
+    }
+
+    /* ----------------------------------------------------------- typography */
+
+    .mc-title {
+        font-family: 'Silkscreen', monospace;
+        letter-spacing: 0.03em;
+        line-height: 1.15;
+    }
+
+    .mc-title-sm {
+        font-family: 'Silkscreen', monospace;
+        letter-spacing: 0.02em;
+        @apply text-lg;
+    }
+
+    /* Replaces the inline `style="text-shadow:3px 3px 0 #000"` copies. */
+    .mc-shadow-text {
+        text-shadow: 3px 3px 0 #000;
+    }
+
+    .mc-shadow-text-sm {
+        text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8);
+    }
+
+    .mc-pixel {
+        image-rendering: pixelated;
+    }
+
+    .mc-hint {
+        @apply text-sm text-stone-600;
+    }
+
+    .mc-label {
+        @apply block font-bold mb-1 text-stone-800;
+    }
+
+    .mc-link {
+        @apply font-bold underline decoration-2 underline-offset-2 text-sky-800 hover:text-sky-600;
+    }
+
+    /* --------------------------------------------------------------- panels */
+
+    .mc-panel {
+        @apply bg-stone-100 border-4 border-stone-800 p-6;
+        box-shadow: inset -4px -4px 0 #a8a29e, inset 4px 4px 0 #fff, 6px 6px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .mc-panel-dark {
+        @apply bg-stone-800 border-4 border-black p-6 text-stone-100;
+        box-shadow: inset -4px -4px 0 #1c1917, inset 4px 4px 0 #44403c, 6px 6px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    /* Panel without the drop shadow, for panels nested inside another panel. */
+    .mc-panel-flat {
+        @apply bg-stone-100 border-4 border-stone-800 p-4;
+        box-shadow: inset -4px -4px 0 #a8a29e, inset 4px 4px 0 #fff;
+    }
+
+    /* Inventory slot: the sunken square that holds an item. */
+    .mc-slot {
+        @apply border-4 border-stone-800 bg-stone-300;
+        box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45), inset -2px -2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .mc-divider {
+        height: 0;
+        border-top: 4px solid var(--mc-stone);
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    /* -------------------------------------------------------------- buttons */
+
+    .mc-btn {
+        @apply inline-flex items-center justify-center gap-2 px-5 py-3 text-base font-bold text-white border-4 border-stone-900 cursor-pointer select-none;
+        font-family: 'Silkscreen', monospace;
+        text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+        box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.3), inset 4px 4px 0 rgba(255, 255, 255, 0.3);
+        transition: filter 80ms linear;
+    }
+
+    .mc-btn:hover {
+        filter: brightness(1.1);
+    }
+
+    .mc-btn:active {
+        box-shadow: inset 4px 4px 0 rgba(0, 0, 0, 0.3);
+        transform: translateY(1px);
+    }
+
+    .mc-btn:focus-visible {
+        outline: 3px solid var(--mc-gold);
+        outline-offset: 3px;
+    }
+
+    .mc-btn:disabled,
+    .mc-btn[aria-disabled='true'] {
+        @apply cursor-not-allowed;
+        filter: grayscale(0.65) brightness(0.85);
+        box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.2), inset 4px 4px 0 rgba(255, 255, 255, 0.15);
+        transform: none;
+    }
+
+    .mc-btn-sm {
+        @apply px-3 py-1 text-sm;
+        box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.3), inset 3px 3px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .mc-btn-lg {
+        @apply px-7 py-4 text-lg;
+    }
+
+    /* Icon-only button: square, no text shadow. */
+    .mc-btn-icon {
+        @apply w-10 h-10 px-0 py-0;
+    }
+
     .mc-btn-green { @apply bg-green-600; }
     .mc-btn-stone { @apply bg-stone-500; }
     .mc-btn-red { @apply bg-red-600; }
     .mc-btn-blue { @apply bg-sky-600; }
-    .mc-input { @apply w-full border-4 border-stone-700 bg-white px-3 py-2 text-lg focus:border-green-600 focus:ring-0; }
+    .mc-btn-amber { @apply bg-amber-600; }
+
+    /* --------------------------------------------------------------- inputs */
+
+    .mc-input {
+        @apply w-full border-4 border-stone-700 bg-white px-3 py-2 text-lg text-stone-900 placeholder:text-stone-400;
+        box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .mc-input:focus {
+        @apply border-green-700 outline-none ring-0;
+    }
+
+    .mc-input:disabled {
+        @apply cursor-not-allowed bg-stone-200 text-stone-500;
+    }
+
+    .mc-input-error {
+        @apply border-red-700 bg-red-50;
+    }
+
+    /* Square replacement for Breeze's rounded checkboxes. */
+    .mc-checkbox {
+        @apply h-5 w-5 border-4 border-stone-700 bg-white text-green-700;
+        border-radius: 0;
+        box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.15);
+    }
+
+    .mc-checkbox:focus {
+        @apply outline-none ring-0;
+    }
+
+    /* ---------------------------------------------------------------- chips */
+
+    .mc-badge {
+        @apply inline-flex items-center gap-1 border-2 border-stone-900 px-2 py-0.5 text-xs font-bold uppercase tracking-wide;
+        font-family: 'Silkscreen', monospace;
+    }
+
+    .mc-badge-green { @apply bg-green-200 text-green-900; }
+    .mc-badge-amber { @apply bg-amber-200 text-amber-900; }
+    .mc-badge-blue { @apply bg-sky-200 text-sky-900; }
+    .mc-badge-stone { @apply bg-stone-300 text-stone-800; }
+    .mc-badge-red { @apply bg-red-200 text-red-900; }
+
+    /* -------------------------------------------------------------- alerts */
+
+    .mc-alert {
+        @apply flex items-start gap-2 border-4 px-4 py-3 font-bold;
+        box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .mc-alert-success { @apply border-green-800 bg-green-100 text-green-900; }
+    .mc-alert-error { @apply border-red-800 bg-red-100 text-red-900; }
+    .mc-alert-info { @apply border-sky-800 bg-sky-100 text-sky-900; }
+    .mc-alert-warning { @apply border-amber-800 bg-amber-100 text-amber-900; }
+
+    /* Transient message pinned to a corner (flash status). */
+    .mc-toast {
+        @apply fixed bottom-4 right-4 z-50 max-w-sm;
+        animation: mc-toast-in 160ms steps(3, end);
+    }
+
+    @keyframes mc-toast-in {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    /* -------------------------------------------------------- empty states */
+
+    .mc-empty {
+        @apply flex flex-col items-center gap-3 border-4 border-dashed border-stone-500 bg-stone-100 px-6 py-10 text-center text-stone-600;
+    }
+
+    .mc-empty-title {
+        @apply text-lg font-bold text-stone-800;
+    }
+
+    /* ------------------------------------------------------------- dropzone */
+
+    .mc-dropzone {
+        @apply border-4 border-dashed border-stone-500 bg-stone-50 p-10 text-center transition-colors;
+    }
+
+    .mc-dropzone-active {
+        @apply border-green-700 bg-green-100;
+    }
+
+    /* ------------------------------------------------------------- progress */
+
+    .mc-progress {
+        @apply h-4 border-4 border-stone-800 bg-stone-300;
+        box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.3);
+    }
+
+    .mc-progress-bar {
+        @apply h-full bg-green-600 transition-all duration-150;
+        box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.25), inset 2px 2px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    /* --------------------------------------------------------------- tables */
+
+    .mc-table {
+        @apply w-full text-sm;
+    }
+
+    .mc-table thead tr {
+        @apply border-b-4 border-stone-800 text-left font-bold text-stone-600;
+    }
+
+    .mc-table tbody tr {
+        @apply border-b-2 border-stone-300;
+    }
+
+    .mc-table tbody tr:hover {
+        @apply bg-stone-200;
+    }
+
+    .mc-table tbody tr:last-child {
+        @apply border-b-0;
+    }
+
+    /* ------------------------------------------------------------ utilities */
+
+    .mc-spin {
+        animation: mc-spin 900ms steps(8, end) infinite;
+    }
+
+    @keyframes mc-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mc-toast,
+    .mc-spin,
+    .mc-progress-bar {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .mc-btn:active {
+        transform: none;
+    }
 }
