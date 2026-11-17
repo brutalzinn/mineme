@@ -1,26 +1,12 @@
-<nav class="-mx-3 flex flex-1 justify-end">
+{{-- Guest header links for the landing page. --}}
+<nav class="-mx-2 flex items-center gap-2">
     @auth
-        <a
-            href="{{ url('/dashboard') }}"
-            class="rounded-md px-3 py-2 text-black ring-1 ring-transparent transition hover:text-black/70 focus:outline-none focus-visible:ring-[#FF2D20] dark:text-white dark:hover:text-white/80 dark:focus-visible:ring-white"
-        >
-            Dashboard
-        </a>
+        <a href="{{ url('/dashboard') }}" class="mc-btn mc-btn-green mc-btn-sm">Dashboard</a>
     @else
-        <a
-            href="{{ route('login') }}"
-            class="rounded-md px-3 py-2 text-black ring-1 ring-transparent transition hover:text-black/70 focus:outline-none focus-visible:ring-[#FF2D20] dark:text-white dark:hover:text-white/80 dark:focus-visible:ring-white"
-        >
-            Log in
-        </a>
+        <a href="{{ route('login') }}" class="mc-btn mc-btn-stone mc-btn-sm">Log in</a>
 
         @if (Route::has('register'))
-            <a
-                href="{{ route('register') }}"
-                class="rounded-md px-3 py-2 text-black ring-1 ring-transparent transition hover:text-black/70 focus:outline-none focus-visible:ring-[#FF2D20] dark:text-white dark:hover:text-white/80 dark:focus-visible:ring-white"
-            >
-                Register
-            </a>
+            <a href="{{ route('register') }}" class="mc-btn mc-btn-green mc-btn-sm">Register</a>
         @endif
     @endauth
 </nav>

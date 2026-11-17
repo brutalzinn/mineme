@@ -34,11 +34,12 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <div class="mb-4 text-sm text-gray-600">
+    <h1 class="mc-title text-2xl mb-1">Confirm your password</h1>
+    <p class="mc-hint mb-5">
         {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
-    </div>
+    </p>
 
-    <form wire:submit="confirmPassword">
+    <form wire:submit="confirmPassword" class="space-y-4">
         <!-- Password -->
         <div>
             <x-input-label for="password" :value="__('Password')" />
@@ -53,8 +54,8 @@ new #[Layout('layouts.guest')] class extends Component
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
 
-        <div class="flex justify-end mt-4">
-            <x-primary-button>
+        <div class="flex justify-end pt-2">
+            <x-primary-button wire:loading.attr="disabled">
                 {{ __('Confirm') }}
             </x-primary-button>
         </div>

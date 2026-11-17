@@ -37,14 +37,15 @@ new #[Layout('layouts.guest')] class extends Component
 }; ?>
 
 <div>
-    <div class="mb-4 text-sm text-gray-600">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
-    </div>
+    <h1 class="mc-title text-2xl mb-1">Forgot your password?</h1>
+    <p class="mc-hint mb-5">
+        {{ __('No problem. Tell us your email address and we will send you a link to choose a new password.') }}
+    </p>
 
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
-    <form wire:submit="sendPasswordResetLink">
+    <form wire:submit="sendPasswordResetLink" class="space-y-4">
         <!-- Email Address -->
         <div>
             <x-input-label for="email" :value="__('Email')" />
@@ -52,8 +53,10 @@ new #[Layout('layouts.guest')] class extends Component
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
-        <div class="flex items-center justify-end mt-4">
-            <x-primary-button>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <a class="mc-link text-sm" href="{{ route('login') }}" wire:navigate>⬅ Back to log in</a>
+
+            <x-primary-button wire:loading.attr="disabled">
                 {{ __('Email Password Reset Link') }}
             </x-primary-button>
         </div>
