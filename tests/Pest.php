@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use App\Services\ChunkedUploadStore;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\DuskTestCase;
@@ -53,4 +55,16 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Complete a chunked upload for the user (single chunk) and return its claim token.
+ */
+function completedUploadToken(User $user, string $path, string $content): string
+{
+    $store = app(ChunkedUploadStore::class);
+    $uploadId = $store->start($user->id, $path, strlen($content), 1);
+    $store->putChunk($user->id, $uploadId, 0, $content);
+
+    return $store->complete($user->id, $uploadId)['token'];
 }

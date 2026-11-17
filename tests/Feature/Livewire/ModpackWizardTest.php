@@ -5,7 +5,6 @@ use App\Livewire\ModpackWizard;
 use App\Models\CommitJob;
 use App\Models\Modpack;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -97,7 +96,7 @@ it('allows publishing a modpack with no files, creating it without a commit', fu
     Queue::assertNothingPushed();
 });
 
-it('blocks the files step when the uploaded file count does not match the staged path count', function () {
+it('blocks the files step when an attached upload token is unknown', function () {
     Livewire::actingAs($this->user)
         ->test(ModpackWizard::class)
         ->set('name', 'My Cool Pack')
@@ -107,10 +106,9 @@ it('blocks the files step when the uploaded file count does not match the staged
         ->call('nextStep')
         ->set('loaderType', 'forge')
         ->call('nextStep') // -> 5
-        ->set('stagedFiles', [UploadedFile::fake()->create('foo.jar', 10)])
-        ->call('setStagedPaths', ['mods/foo.jar', 'config/extra.cfg']) // mismatched count
-        ->call('nextStep')
+        ->call('attachUploads', ['00000000-0000-0000-0000-000000000000'])
         ->assertHasErrors(['stagedFiles'])
+        ->assertSet('stagedUploads', [])
         ->assertSet('step', 5);
 });
 
@@ -126,11 +124,11 @@ it('walks the full happy path and dispatches ProcessModpackCommit with matching 
         ->call('nextStep') // -> 4
         ->set('loaderType', 'forge')
         ->call('nextStep') // -> 5
-        ->set('stagedFiles', [
-            UploadedFile::fake()->create('a.jar', 10),
-            UploadedFile::fake()->create('b.cfg', 5),
+        ->call('attachUploads', [
+            completedUploadToken($this->user, 'mods/a.jar', 'jar'),
+            completedUploadToken($this->user, 'config/b.cfg', 'cfg'),
         ])
-        ->call('setStagedPaths', ['mods/a.jar', 'config/b.cfg'])
+        ->assertSet('step', 5)
         ->call('nextStep') // -> 6 (review)
         ->assertSet('step', 6)
         ->call('publish');
@@ -153,7 +151,8 @@ it('walks the full happy path and dispatches ProcessModpackCommit with matching 
         return $job->modpackId === $modpack->id
             && $job->commitJobId === $commitJob->id
             && $job->pathsToDelete === []
-            && array_keys($job->filesToPut) === ['mods/a.jar', 'config/b.cfg']
+            && array_keys($job->filesToPut) === ['config/b.cfg', 'mods/a.jar']
+            && is_file($job->filesToPut['mods/a.jar'])
             && is_string($job->filesToPut['mods/a.jar'])
             && is_string($job->filesToPut['config/b.cfg']);
     });

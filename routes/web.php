@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ChunkedUploadController;
 use App\Http\Controllers\ModpackController;
 use App\Livewire\CommitEditor;
 use App\Livewire\ModpackSettings;
@@ -35,5 +36,11 @@ Route::post('modpacks/{slug}/rollback/{commit}', [ModpackController::class, 'rol
 Route::get('modpacks/{slug}', [ModpackController::class, 'show'])
     ->middleware(['auth', 'verified'])
     ->name('modpacks.show');
+
+Route::middleware(['auth', 'verified'])->prefix('uploads')->name('uploads.')->group(function () {
+    Route::post('/', [ChunkedUploadController::class, 'start'])->name('start');
+    Route::put('{uploadId}/chunks/{index}', [ChunkedUploadController::class, 'chunk'])->whereNumber('index')->name('chunk');
+    Route::post('{uploadId}/complete', [ChunkedUploadController::class, 'complete'])->name('complete');
+});
 
 require __DIR__.'/auth.php';

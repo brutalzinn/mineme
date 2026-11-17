@@ -7,6 +7,7 @@ use App\Models\CommitFile;
 use App\Models\CommitJob;
 use App\Models\FileBlob;
 use App\Models\Modpack;
+use App\Services\ChunkedUploadStore;
 use App\Support\ModpackPath;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -17,8 +18,6 @@ use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Livewire\WithFileUploads;
 use ZipArchive;
 
 /**
@@ -38,8 +37,6 @@ use ZipArchive;
 #[Layout('layouts.app')]
 class CommitEditor extends Component
 {
-    use WithFileUploads;
-
     public const TEXT_EXTENSIONS = ['toml', 'json', 'json5', 'cfg', 'txt', 'properties', 'snbt', 'yml', 'yaml', 'ini', 'conf', 'js', 'md', 'mcmeta', 'lang', 'csv', 'xml'];
 
     public const MAX_EDITABLE_BYTES = 1024 * 1024;
@@ -80,17 +77,6 @@ class CommitEditor extends Component
 
     /** The folder currently open in the file list ('' is the pack root). */
     public string $currentPath = '';
-
-    /** @var TemporaryUploadedFile[] */
-    public array $stagedFiles = [];
-
-    /**
-     * Destination paths for $stagedFiles, paired by index, relative to the
-     * folder that was open when the upload started. Set by the drop-zone JS.
-     *
-     * @var string[]
-     */
-    public array $stagedFilePaths = [];
 
     public ?string $editingPath = null;
 
@@ -293,59 +279,42 @@ class CommitEditor extends Component
     }
 
     /**
-     * Called by the drop-zone JS before uploadMultiple('stagedFiles', ...).
+     * Called by the drop zone with the claim tokens of finished chunked
+     * uploads. $basePath is the folder that was open when the upload
+     * started (the creator may have navigated away since).
      *
-     * @param  string[]  $paths
+     * @param  string[]  $tokens
      */
-    public function setStagedPaths(array $paths): void
-    {
-        $this->stagedFilePaths = array_map(
-            fn ($path) => $this->currentPath === '' ? (string) $path : $this->currentPath.'/'.$path,
-            $paths,
-        );
-    }
-
-    public function clearStagedFiles(): void
-    {
-        $this->stagedFiles = [];
-        $this->stagedFilePaths = [];
-        $this->resetErrorBag('stagedFiles');
-    }
-
-    /**
-     * Livewire hook: once an upload finishes, copy every file into this
-     * session's staging dir and put it in the working tree.
-     */
-    public function updatedStagedFiles(): void
+    public function attachUploads(ChunkedUploadStore $store, array $tokens, string $basePath = ''): void
     {
         $this->clearMessages();
 
-        if (count($this->stagedFiles) !== count($this->stagedFilePaths)) {
-            $this->addError('stagedFiles', 'Upload did not finish correctly - file count does not match path count. Try again.');
-            $this->clearStagedFiles();
-
-            return;
-        }
-
         $rejected = [];
 
-        foreach ($this->stagedFiles as $index => $uploadedFile) {
-            try {
-                $path = ModpackPath::normalize($this->stagedFilePaths[$index]);
-            } catch (InvalidArgumentException) {
-                $rejected[] = $this->stagedFilePaths[$index];
+        foreach ($tokens as $token) {
+            $upload = $store->find((int) Auth::id(), (string) $token);
+
+            if ($upload === null) {
+                $rejected[] = (string) $token;
 
                 continue;
             }
 
-            $this->putStagedFile($path, $uploadedFile->getRealPath());
+            try {
+                $path = ModpackPath::normalize(trim($basePath, '/') === '' ? $upload['path'] : $basePath.'/'.$upload['path']);
+            } catch (InvalidArgumentException) {
+                $rejected[] = $basePath.'/'.$upload['path'];
+                $store->forget((string) $token);
+
+                continue;
+            }
+
+            $this->putStagedFile($path, $upload['absolutePath'], move: true);
+            $store->forget((string) $token);
         }
 
-        $this->stagedFiles = [];
-        $this->stagedFilePaths = [];
-
         if ($rejected !== []) {
-            $this->addError('stagedFiles', 'Skipped invalid paths: '.implode(', ', $rejected));
+            $this->addError('stagedFiles', 'Skipped invalid or expired uploads: '.implode(', ', $rejected));
         }
     }
 
@@ -657,11 +626,16 @@ class CommitEditor extends Component
         return ['folders' => $folders, 'files' => $files];
     }
 
-    protected function putStagedFile(string $path, string $sourcePath): void
+    protected function putStagedFile(string $path, string $sourcePath, bool $move = false): void
     {
         $stagedName = (string) Str::uuid();
         File::ensureDirectoryExists($this->stagingDir());
-        File::copy($sourcePath, $this->stagingDir().'/'.$stagedName);
+
+        if ($move) {
+            File::move($sourcePath, $this->stagingDir().'/'.$stagedName);
+        } else {
+            File::copy($sourcePath, $this->stagingDir().'/'.$stagedName);
+        }
 
         $this->putStagedEntry($path, $stagedName);
     }

@@ -105,19 +105,30 @@ it out for a **sync progress screen** instead. What you should see, in order:
    backend is being checked, the status line reads "Checking for
    updates..." and there is no progress bar yet (checking is a single quick
    HTTP call, so this may only flash briefly).
-2. If there are files to download: the status line updates to
-   `Downloading X of Y: <path>` (e.g. `Downloading 1 of 3: mods/foo.jar`) and
-   a simple two-rectangle progress bar fills left-to-right as files complete.
-   Downloads happen on a small thread pool (4 at a time), so the counter can
-   jump by more than one between frames - that's expected.
-3. If there are files to delete: status line reads "Deleting obsolete
-   files...".
-4. **If nothing changed** (already up to date) **or sync failed/was
-   offline**: the screen closes itself immediately and the real title screen
-   appears - by design this should barely flash on screen in the common
-   "nothing to do" case.
+2. Once the diff arrives, every file of the pass is listed in a scrolling
+   **file list** below the bars. Each row is tagged `+` (new file
+   downloaded), `~` (existing file replaced) or `-` (obsolete file deleted)
+   and shows its state: grey while pending, yellow with a percentage while in
+   progress (the current file is highlighted and kept in view), green `ok`
+   when done (orange for deletions), red `FAILED` on errors.
+3. Deletions run first (status line `Deleting <path>`), then downloads. While
+   downloading you see:
+   - an **overall bar** with `N of M files - 12.3 MB / 40.0 MB (31%)`. Bytes
+     are counted from the download stream; the expected size comes from the
+     manifest's `size` or, if larger/known, the response's `Content-Length`.
+     If any file's size is unknown, the bar falls back to finished-file count.
+   - a **per-file bar** for the file currently downloading, with its bytes
+     and percentage. Downloads run 4 at a time, so the current file can jump
+     between entries - that's expected.
+4. **If nothing changed** (already up to date) **or sync failed before any
+   file was touched** (offline, bad response): the screen closes itself
+   immediately and the real title screen appears. If a sync fails *after*
+   files were processed (e.g. a hash mismatch), the screen stays with the
+   summary and a **Continue** button so you can see which file failed.
 5. **If anything was added/modified/deleted**: the screen switches to
-   "Modpack updated! Restart to apply changes." with two buttons:
+   "Modpack updated! Restart to apply changes.", the overall line becomes a
+   summary (e.g. `3 added, 1 replaced, 2 deleted - 40.0 MB downloaded`), the
+   file list stays visible, and two buttons appear:
    - **Restart Game** - relaunches Minecraft with the exact same command line
      the current process was started with (via `ProcessHandle`, so it
      preserves the real TLauncher launch arguments/access token), then closes

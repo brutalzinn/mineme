@@ -9,7 +9,6 @@ use App\Models\FileBlob;
 use App\Models\Modpack;
 use App\Models\User;
 use App\Services\CommitService;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -134,9 +133,7 @@ it('dispatches ProcessModpackCommit with the deletion and the file uploaded into
     $component = Livewire::actingAs($this->owner)
         ->test(CommitEditor::class, ['slug' => $modpack->slug])
         ->call('deleteEntry', 'config/b.cfg')
-        ->call('openFolder', 'mods')
-        ->call('setStagedPaths', ['c.jar'])
-        ->set('stagedFiles', [UploadedFile::fake()->create('c.jar', 10)])
+        ->call('attachUploads', [completedUploadToken($this->owner, 'c.jar', 'c bytes')], 'mods')
         ->set('message', 'add c, remove b')
         ->call('publish');
 
@@ -226,13 +223,34 @@ it('extracts an uploaded zip in place and skips zip-slip entries', function () {
 
     $component = Livewire::actingAs($this->owner)
         ->test(CommitEditor::class, ['slug' => $modpack->slug])
-        ->call('openFolder', 'config')
-        ->call('setStagedPaths', ['bundle.zip'])
-        ->set('stagedFiles', [UploadedFile::fake()->createWithContent('bundle.zip', file_get_contents($zipPath))])
+        ->call('attachUploads', [completedUploadToken($this->owner, 'bundle.zip', file_get_contents($zipPath))], 'config')
         ->call('extractZip', 'config/bundle.zip');
 
     expect(array_keys($component->get('tree')))->toBe(['config/b.cfg', 'config/pack/pack.mcmeta', 'mods/a.jar']);
     expect($component->get('notice'))->toContain('Skipped unsafe entries');
+});
+
+it('rejects an upload whose base folder escapes the pack', function () {
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('attachUploads', [completedUploadToken($this->owner, 'x.jar', 'x')], '../..')
+        ->assertHasErrors(['stagedFiles']);
+
+    expect(array_keys($component->get('tree')))->toBe(['config/b.cfg', 'mods/a.jar']);
+});
+
+it('ignores upload tokens that belong to another user', function () {
+    [$modpack] = makeModpackWithHeadCommit($this->owner);
+    $token = completedUploadToken(User::factory()->create(), 'mods/evil.jar', 'x');
+
+    $component = Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('attachUploads', [$token])
+        ->assertHasErrors(['stagedFiles']);
+
+    expect($component->get('tree'))->not->toHaveKey('mods/evil.jar');
 });
 
 it('saving the text editor stages a modify with the new content', function () {

@@ -5,11 +5,13 @@ namespace App\Livewire;
 use App\Jobs\ProcessModpackCommit;
 use App\Models\CommitJob;
 use App\Models\Modpack;
+use App\Services\ChunkedUploadStore;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -20,16 +22,13 @@ use Livewire\WithFileUploads;
  * Steps: name -> cover image (optional) -> mc_version -> loader_type ->
  * files (folder drag-and-drop) -> review/publish.
  *
- * The "files" step is fed by custom JS in the Blade view (see
- * resources/views/livewire/modpack-wizard.blade.php) that walks dropped
- * folder entries via the HTML5 DataTransferItem API and uploads the
- * resulting File objects through Livewire's uploadMultiple() JS API into
- * $stagedFiles, while separately reporting the matching relative paths into
- * $stagedFilePaths (paired by array index - see setStagedPaths()).
+ * The "files" step is fed by the shared drop zone
+ * (resources/js/modpack-file-drop.js), which uploads every file in chunks
+ * through ChunkedUploadController and then hands the resulting claim tokens
+ * to attachUploads(). They are kept in $stagedUploads (path => token).
  *
- * Publishing creates the Modpack row synchronously, stages the uploaded
- * files out of Livewire's temp storage into a plain local staging
- * directory, and dispatches ProcessModpackCommit to actually build the
+ * Publishing creates the Modpack row synchronously, moves the assembled
+ * uploads into a per-publish staging directory, and dispatches ProcessModpackCommit to actually build the
  * commit asynchronously (database queue driver - no Redis).
  */
 #[Layout('layouts.app')]
@@ -48,16 +47,13 @@ class ModpackWizard extends Component
 
     public string $loaderType = 'forge';
 
-    /** @var TemporaryUploadedFile[] */
-    public array $stagedFiles = [];
-
     /**
-     * Relative destination paths for $stagedFiles, paired by array index.
-     * Populated client-side by the folder-drop JS via setStagedPaths().
+     * Completed chunked uploads: relative path => ChunkedUploadStore token.
      *
-     * @var string[]
+     * @var array<string, string>
      */
-    public array $stagedFilePaths = [];
+    #[Locked]
+    public array $stagedUploads = [];
 
     public bool $publishing = false;
 
@@ -100,38 +96,56 @@ class ModpackWizard extends Component
     }
 
     /**
-     * Called from the drop-zone JS once it has finished walking the dropped
-     * entries and knows the relative destination path for every file it is
-     * about to upload. Must be called with an array the same length as (and
-     * in the same order as) the files handed to uploadMultiple('stagedFiles', ...).
+     * Called by the drop zone with the tokens of uploads that finished.
+     * Later uploads to the same path replace earlier ones.
      *
-     * @param  string[]  $paths
+     * @param  string[]  $tokens
      */
-    public function setStagedPaths(array $paths): void
+    public function attachUploads(ChunkedUploadStore $store, array $tokens): void
     {
-        $this->stagedFilePaths = $paths;
+        $this->resetErrorBag('stagedFiles');
+
+        foreach ($tokens as $token) {
+            $upload = $store->find((int) Auth::id(), (string) $token);
+
+            if ($upload === null) {
+                $this->addError('stagedFiles', 'An upload expired or is unknown - drop it again.');
+
+                continue;
+            }
+
+            $this->stagedUploads[$upload['path']] = (string) $token;
+        }
+
+        ksort($this->stagedUploads);
     }
 
     /**
      * Clear everything staged for the files step, so the creator can retry
      * a drop from scratch.
      */
-    public function clearStagedFiles(): void
+    public function clearStagedFiles(ChunkedUploadStore $store): void
     {
-        $this->stagedFiles = [];
-        $this->stagedFilePaths = [];
+        foreach ($this->stagedUploads as $token) {
+            $store->forget($token);
+        }
+
+        $this->stagedUploads = [];
         $this->resetErrorBag('stagedFiles');
     }
 
     protected function filesStepIsValid(): bool
     {
-        if (count($this->stagedFiles) !== count($this->stagedFilePaths)) {
-            $this->addError('stagedFiles', 'Upload did not finish correctly - file count does not match path count. Try dropping again.');
+        $store = app(ChunkedUploadStore::class);
 
-            return false;
+        foreach ($this->stagedUploads as $path => $token) {
+            if ($store->find((int) Auth::id(), $token) === null) {
+                unset($this->stagedUploads[$path]);
+                $this->addError('stagedFiles', "Upload of [{$path}] expired - drop it again.");
+            }
         }
 
-        return true;
+        return ! $this->getErrorBag()->has('stagedFiles');
     }
 
     public function publish(): void
@@ -167,7 +181,7 @@ class ModpackWizard extends Component
         ]);
 
         // Files are optional: an empty pack can be filled later from the editor (or FTP).
-        if (empty($this->stagedFiles)) {
+        if ($this->stagedUploads === []) {
             $this->redirect(route('modpacks.show', $modpack->slug));
 
             return;
@@ -192,28 +206,36 @@ class ModpackWizard extends Component
     }
 
     /**
-     * Move every staged upload out of Livewire's temporary upload storage
-     * into a plain local staging directory the queue worker can read from
-     * independently of Livewire's own temp-file lifecycle/cleanup.
+     * Move every completed upload into a per-publish staging directory the
+     * queue worker reads from.
      *
      * @return array<string, string> relativePath => absolute local staged path
      */
     protected function stageUploadsForJob(Modpack $modpack): array
     {
+        $store = app(ChunkedUploadStore::class);
         $stagingDir = storage_path('app/mineme-staging/'.(string) Str::uuid());
         File::ensureDirectoryExists($stagingDir);
 
         $filesToPut = [];
 
-        foreach ($this->stagedFiles as $index => $uploadedFile) {
-            $relativePath = $this->stagedFilePaths[$index];
+        foreach ($this->stagedUploads as $relativePath => $token) {
+            $upload = $store->find((int) Auth::id(), $token);
+
+            if ($upload === null) {
+                continue;
+            }
+
             $destination = $stagingDir.'/'.$relativePath;
 
             File::ensureDirectoryExists(dirname($destination));
-            File::copy($uploadedFile->getRealPath(), $destination);
+            File::move($upload['absolutePath'], $destination);
+            $store->forget($token);
 
             $filesToPut[$relativePath] = $destination;
         }
+
+        $this->stagedUploads = [];
 
         return $filesToPut;
     }

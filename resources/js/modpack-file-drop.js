@@ -21,14 +21,14 @@ export function modpackFileDrop() {
         uploading: false,
         uploadProgress: 0,
         uploadError: '',
-        pairs: [], // {file, relativePath}
+        pairs: [], // {file, relativePath, size, uploadedBytes, status, ...} - see upload()
 
         resetAfterUpload: false,
 
         /**
          * @param resetAfterUpload when true (file manager), every upload is a
-         *   separate batch: the server ingests it straight away, so pairs are
-         *   cleared instead of being re-sent with the next upload.
+         *   separate batch: the server ingests it straight away, so finished
+         *   files are dropped from the list after each batch.
          */
         init(wireComponent, resetAfterUpload = false) {
             wire = wireComponent;
@@ -149,54 +149,201 @@ export function modpackFileDrop() {
             event.target.value = '';
         },
 
+        /**
+         * Chunked, parallel upload of a batch of {file, relativePath} pairs.
+         *
+         * Each file goes through ChunkedUploadController: start -> PUT each
+         * CHUNK_SIZE slice (with a per-chunk SHA1 when crypto.subtle is
+         * available, i.e. HTTPS or localhost) -> complete, which assembles
+         * and verifies the file server-side and returns a claim token.
+         * FILE_CONCURRENCY files upload at once; a failed chunk is retried
+         * CHUNK_RETRIES times with backoff, and a file that still fails can
+         * be resumed with retryFailed() from the chunk that failed.
+         * Finished tokens are handed to the host via attachUploads().
+         */
         async upload(newPairs) {
             if (newPairs.length === 0) {
                 return;
             }
 
-            this.pairs = this.pairs.concat(newPairs);
-            this.uploading = true;
-            this.uploadProgress = 0;
-            this.uploadError = '';
-
-            const allFiles = this.pairs.map((p) => p.file);
-
-            // Strip any Alpine/Vue reactivity proxying off this array before
-            // it crosses into Livewire's $wire boundary. Passing a
-            // reactive-wrapped array into $wire.call() can make Livewire's
-            // property-fallback mechanism misinterpret an internal
-            // reactivity-probe symbol (`__v_raw`) as a server method name,
-            // producing a bogus RPC call and a 500. A JSON round-trip
-            // guarantees a plain array of plain strings.
-            const allPaths = JSON.parse(JSON.stringify(this.pairs.map((p) => p.relativePath)));
-
-            try {
-                await wire.call('setStagedPaths', allPaths);
-            } catch (e) {
-                this.uploading = false;
-                console.error('Failed to report staged file paths to the server:', e);
-                return;
+            if (this.resetAfterUpload) {
+                this.pairs = [];
             }
 
-            wire.uploadMultiple(
-                'stagedFiles',
-                allFiles,
-                () => {
-                    this.uploading = false;
-                    this.uploadProgress = 100;
-                    if (this.resetAfterUpload) {
-                        this.pairs = [];
-                    }
-                },
-                () => {
-                    this.uploading = false;
-                    this.pairs = [];
-                    this.uploadError = 'Upload failed. Each file must be 300 MB or smaller - try again or upload fewer files at once.';
-                },
-                (event) => {
-                    this.uploadProgress = event.detail.progress;
+            const entries = newPairs.map((pair) => ({
+                file: pair.file,
+                relativePath: pair.relativePath,
+                size: pair.file.size,
+                uploadedBytes: 0,
+                status: 'queued', // queued | uploading | done | failed
+                uploadId: null,
+                nextChunk: 0,
+                token: null,
+                error: '',
+            }));
+
+            this.pairs = this.pairs.concat(entries);
+            await this.runBatch(entries);
+        },
+
+        async retryFailed() {
+            const failed = this.pairs.filter((entry) => entry.status === 'failed');
+            failed.forEach((entry) => { entry.status = 'queued'; entry.error = ''; });
+            await this.runBatch(failed);
+        },
+
+        async runBatch(entries) {
+            // Captured now: in the file manager the creator may open another
+            // folder while a long upload runs.
+            const basePath = wire.get('currentPath') ?? '';
+
+            this.uploading = true;
+            this.uploadError = '';
+            this.updateOverallProgress();
+
+            const queue = entries.slice();
+            const worker = async () => {
+                while (queue.length > 0) {
+                    await this.uploadOne(queue.shift());
                 }
-            );
+            };
+            await Promise.all(Array.from({ length: Math.min(FILE_CONCURRENCY, entries.length) }, worker));
+
+            const tokens = entries.filter((e) => e.status === 'done').map((e) => e.token);
+            const failedCount = entries.filter((e) => e.status === 'failed').length;
+
+            try {
+                if (tokens.length > 0) {
+                    await wire.call('attachUploads', JSON.parse(JSON.stringify(tokens)), basePath);
+                }
+            } catch (e) {
+                console.error('Failed to attach uploads:', e);
+                this.uploadError = 'Files uploaded but the page could not register them - try again.';
+            }
+
+            if (failedCount > 0) {
+                this.uploadError = `${failedCount} file(s) failed to upload. Use "Retry failed" to resume them.`;
+            }
+
+            if (this.resetAfterUpload) {
+                this.pairs = this.pairs.filter((entry) => entry.status === 'failed');
+            }
+
+            this.uploading = false;
+            this.updateOverallProgress();
+        },
+
+        async uploadOne(entry) {
+            entry.status = 'uploading';
+            const chunkCount = Math.max(1, Math.ceil(entry.size / CHUNK_SIZE));
+
+            try {
+                if (!entry.uploadId) {
+                    const started = await request('POST', '/uploads', JSON.stringify({
+                        path: entry.relativePath,
+                        size: entry.size,
+                        chunk_count: chunkCount,
+                    }), { 'Content-Type': 'application/json' });
+                    entry.uploadId = started.upload_id;
+                    entry.nextChunk = 0;
+                }
+
+                for (let index = entry.nextChunk; index < chunkCount; index++) {
+                    const blob = entry.file.slice(index * CHUNK_SIZE, Math.min(entry.size, (index + 1) * CHUNK_SIZE));
+                    const body = await blob.arrayBuffer();
+                    const headers = { 'Content-Type': 'application/octet-stream' };
+                    const sha1 = await sha1Hex(body);
+                    if (sha1) headers['X-Chunk-Sha1'] = sha1;
+
+                    await withRetries(() => request('PUT', `/uploads/${entry.uploadId}/chunks/${index}`, body, headers));
+
+                    entry.nextChunk = index + 1;
+                    entry.uploadedBytes = Math.min(entry.size, (index + 1) * CHUNK_SIZE);
+                    this.updateOverallProgress();
+                }
+
+                const completed = await withRetries(() => request('POST', `/uploads/${entry.uploadId}/complete`, '{}', { 'Content-Type': 'application/json' }));
+                entry.token = completed.token;
+                entry.uploadedBytes = entry.size;
+                entry.status = 'done';
+            } catch (e) {
+                entry.status = 'failed';
+                entry.error = e.message || 'Upload failed';
+                // An upload the server no longer knows (or rejected as a
+                // whole) restarts from scratch on retry.
+                if (e.status === 404 || e.status === 422) {
+                    entry.uploadId = null;
+                    entry.uploadedBytes = 0;
+                }
+            }
+
+            this.updateOverallProgress();
+        },
+
+        updateOverallProgress() {
+            const total = this.pairs.reduce((sum, e) => sum + e.size, 0);
+            const done = this.pairs.reduce((sum, e) => sum + e.uploadedBytes, 0);
+            this.uploadProgress = total === 0 ? 100 : Math.floor((done / total) * 100);
+        },
+
+        filePercent(entry) {
+            return entry.size === 0 ? 100 : Math.floor((entry.uploadedBytes / entry.size) * 100);
+        },
+
+        get hasFailed() {
+            return this.pairs.some((entry) => entry.status === 'failed');
         },
     };
+}
+
+const CHUNK_SIZE = 5 * 1024 * 1024; // must match ChunkedUploadStore::CHUNK_SIZE
+const FILE_CONCURRENCY = 3;
+const CHUNK_RETRIES = 3;
+
+class UploadHttpError extends Error {
+    constructor(message, status) {
+        super(message);
+        this.status = status;
+    }
+}
+
+async function request(method, url, body, headers = {}) {
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+    const response = await fetch(url, {
+        method,
+        body,
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest', ...headers },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new UploadHttpError(data.message || `HTTP ${response.status}`, response.status);
+    }
+    return data;
+}
+
+/**
+ * Retry network errors and 5xx/429/422-checksum responses with backoff.
+ * 404 (unknown upload) and other 4xx are not retried.
+ */
+async function withRetries(fn) {
+    let lastError;
+    for (let attempt = 0; attempt <= CHUNK_RETRIES; attempt++) {
+        try {
+            return await fn();
+        } catch (e) {
+            lastError = e;
+            const retryable = !e.status || e.status >= 500 || e.status === 429 || /checksum/i.test(e.message);
+            if (!retryable) throw e;
+            await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+        }
+    }
+    throw lastError;
+}
+
+/** SHA1 hex of a buffer, or null when SubtleCrypto is unavailable (plain HTTP). */
+async function sha1Hex(buffer) {
+    if (!window.crypto?.subtle) return null;
+    const digest = await window.crypto.subtle.digest('SHA-1', buffer);
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }

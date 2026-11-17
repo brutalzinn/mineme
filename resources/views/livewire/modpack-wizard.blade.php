@@ -100,7 +100,7 @@
                                 <dt class="text-gray-500">Loader</dt>
                                 <dd>{{ $loaderType }}</dd>
                                 <dt class="text-gray-500">Files staged</dt>
-                                <dd>{{ count($stagedFiles) }}</dd>
+                                <dd>{{ count($stagedUploads) }}</dd>
                             </dl>
 
                             <button

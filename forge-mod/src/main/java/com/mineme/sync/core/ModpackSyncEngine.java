@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -39,6 +40,7 @@ public class ModpackSyncEngine {
 
     private static final Gson GSON = new Gson();
     private static final int DOWNLOAD_THREADS = 4;
+    private static final long PROGRESS_REPORT_BYTES = 64 * 1024;
     private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(30);
 
     private final String apiBaseUrl;
@@ -49,8 +51,15 @@ public class ModpackSyncEngine {
     private final Path stateFile;
     private final Logger logger;
     private final HttpClient httpClient;
+    private final SyncProgress progress;
 
     public ModpackSyncEngine(String apiBaseUrl, String modpackSlug, Path gameDir, Path stateFile, Logger logger) {
+        this(apiBaseUrl, modpackSlug, gameDir, stateFile, logger, SyncProgress.INSTANCE);
+    }
+
+    ModpackSyncEngine(String apiBaseUrl, String modpackSlug, Path gameDir, Path stateFile, Logger logger,
+            SyncProgress progress) {
+        this.progress = progress;
         this.apiBaseUrl = stripTrailingSlash(apiBaseUrl);
         this.modpackSlug = modpackSlug;
         this.gameDir = gameDir;
@@ -80,11 +89,11 @@ public class ModpackSyncEngine {
             String msg = "[MineMe] modpackSlug is not configured; skipping modpack sync. " +
                     "Edit the mod config file and set modpackSlug, then restart.";
             logger.warn(msg);
-            SyncProgress.INSTANCE.failed(msg);
+            progress.failed(msg);
             return;
         }
 
-        SyncProgress.INSTANCE.checking("Checking for updates...");
+        progress.checking("Checking for updates...");
 
         PackState localState = PackState.load(stateFile);
         String currentCommit = localState != null ? localState.commitId : null;
@@ -98,25 +107,25 @@ public class ModpackSyncEngine {
             // install, rather than getting permanently stuck on every future launch.
             logger.warn("[MineMe] Server does not recognize local commit {}; resetting and re-syncing from scratch. Cause: {}",
                     currentCommit, e.toString());
-            SyncProgress.INSTANCE.checking("Local state is stale; resetting and re-checking for updates...");
+            progress.checking("Local state is stale; resetting and re-checking for updates...");
             try {
                 manifest = fetchDiff(null);
             } catch (Exception retryFailure) {
                 logger.warn("[MineMe] Retry after unknown-commit reset also failed; continuing offline. Cause: {}",
                         retryFailure.toString());
-                SyncProgress.INSTANCE.failed("Could not reach modpack sync server; continuing offline.");
+                progress.failed("Could not reach modpack sync server; continuing offline.");
                 return;
             }
         } catch (Exception e) {
             logger.warn("[MineMe] Could not reach modpack sync server ({}); continuing offline. Cause: {}",
                     apiBaseUrl, e.toString());
-            SyncProgress.INSTANCE.failed("Could not reach modpack sync server; continuing offline.");
+            progress.failed("Could not reach modpack sync server; continuing offline.");
             return;
         }
 
         if (manifest == null) {
             logger.warn("[MineMe] Modpack sync server returned an unparseable response; skipping sync.");
-            SyncProgress.INSTANCE.failed("Modpack sync server returned an unparseable response.");
+            progress.failed("Modpack sync server returned an unparseable response.");
             return;
         }
 
@@ -131,15 +140,24 @@ public class ModpackSyncEngine {
             logger.info("[MineMe] Modpack already up to date (commit {}).", manifest.to_commit);
             // Still persist state in case this is the first run and from_commit was null.
             persistState(manifest);
-            SyncProgress.INSTANCE.upToDate(manifest.to_commit);
+            progress.upToDate(manifest.to_commit);
             return;
+        }
+
+        for (ModpackManifest.FileEntry entry : manifest.addOrEmpty()) {
+            progress.planDownload(entry.path, false, entry.size);
+        }
+        for (ModpackManifest.FileEntry entry : manifest.modifyOrEmpty()) {
+            progress.planDownload(entry.path, true, entry.size);
+        }
+        for (ModpackManifest.DeleteEntry entry : toDelete) {
+            if (entry.path != null && !entry.path.isBlank()) {
+                progress.planDelete(entry.path);
+            }
         }
 
         // Deletions first, then downloads (order doesn't matter for correctness here,
         // but doing cheap deletes first gives fast feedback in the log).
-        if (!toDelete.isEmpty()) {
-            SyncProgress.INSTANCE.deleting("Deleting obsolete files...");
-        }
         for (ModpackManifest.DeleteEntry entry : toDelete) {
             deleteFile(entry);
         }
@@ -149,14 +167,14 @@ public class ModpackSyncEngine {
         if (!allDownloadsOk) {
             String msg = "One or more files failed hash verification or failed to download.";
             logger.error("[MineMe] {} Not updating local commit pointer; will retry the full diff next launch.", msg);
-            SyncProgress.INSTANCE.failed(msg);
+            progress.failed(msg);
             return;
         }
 
         persistState(manifest);
         logger.info("[MineMe] Sync complete, commit {}.", manifest.to_commit);
         logger.info("[MineMe] Restart Minecraft to apply changes.");
-        SyncProgress.INSTANCE.changesApplied(manifest.to_commit);
+        progress.changesApplied(manifest.to_commit);
     }
 
     private void persistState(ModpackManifest manifest) {
@@ -207,9 +225,11 @@ public class ModpackSyncEngine {
         if (entry.path == null || entry.path.isBlank()) {
             return;
         }
+        progress.deleting(entry.path);
         Path target = resolveSafe(entry.path);
         if (target == null) {
             logger.error("[MineMe] Refusing to delete path outside game directory: {}", entry.path);
+            progress.deleteFinished(entry.path, false);
             return;
         }
         try {
@@ -217,8 +237,10 @@ public class ModpackSyncEngine {
             if (deleted) {
                 logger.info("[MineMe] Deleting obsolete file: {}", entry.path);
             }
+            progress.deleteFinished(entry.path, true);
         } catch (IOException e) {
             logger.error("[MineMe] Failed to delete {}: {}", entry.path, e.toString());
+            progress.deleteFinished(entry.path, false);
         }
     }
 
@@ -233,20 +255,24 @@ public class ModpackSyncEngine {
         AtomicInteger completed = new AtomicInteger(0);
         AtomicBoolean allOk = new AtomicBoolean(true);
 
-        SyncProgress.INSTANCE.downloading(0, total, null);
-
         ExecutorService pool = Executors.newFixedThreadPool(DOWNLOAD_THREADS);
         try {
             List<CompletableFuture<Void>> futures = entries.stream()
                     .map(entry -> CompletableFuture.runAsync(() -> {
-                        boolean ok = downloadAndVerify(entry);
+                        boolean ok;
+                        try {
+                            ok = downloadAndVerify(entry);
+                        } catch (RuntimeException e) {
+                            logger.error("[MineMe] Unexpected error downloading {}: {}", entry.path, e.toString());
+                            ok = false;
+                        }
+                        progress.downloadFinished(entry.path, ok);
                         if (!ok) {
                             allOk.set(false);
                         }
                         int done = completed.incrementAndGet();
                         logger.info("[MineMe] Syncing modpack: downloading {} of {} ({})",
                                 done, total, entry.path);
-                        SyncProgress.INSTANCE.downloading(done, total, entry.path);
                     }, pool))
                     .toList();
 
@@ -287,8 +313,12 @@ public class ModpackSyncEngine {
                 return false;
             }
 
-            try (InputStream in = response.body()) {
-                Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            long contentLength = response.headers().firstValueAsLong("Content-Length").orElse(-1L);
+            progress.downloadStarted(entry.path, contentLength);
+
+            try (InputStream in = response.body();
+                    OutputStream out = Files.newOutputStream(tmp)) {
+                copyReportingProgress(in, out, entry.path);
             }
 
             String actualHash = sha1Hex(tmp);
@@ -310,6 +340,22 @@ public class ModpackSyncEngine {
             }
             return false;
         }
+    }
+
+    /** Copies the stream, reporting received bytes to {@link SyncProgress} in ~64 KiB steps. */
+    private void copyReportingProgress(InputStream in, OutputStream out, String path) throws IOException {
+        byte[] buf = new byte[8192];
+        long unreported = 0;
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            out.write(buf, 0, n);
+            unreported += n;
+            if (unreported >= PROGRESS_REPORT_BYTES) {
+                progress.bytesReceived(path, unreported);
+                unreported = 0;
+            }
+        }
+        progress.bytesReceived(path, unreported);
     }
 
     /**
