@@ -25,6 +25,18 @@ it('renders the guest shell in the Minecraft theme', function (string $path) {
         ->assertSee('data-testid="guest-card"', false);
 })->with(['/login', '/register', '/forgot-password']);
 
+it('renders the profile area in the Minecraft theme', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->get('/profile')
+        ->assertOk()
+        ->assertSee('mc-panel', false)
+        ->assertSee('data-testid="danger-zone"', false)
+        ->assertSee('Profile Information')
+        ->assertSee('Update Password')
+        ->assertSee('Delete Account');
+});
+
 it('renders the authenticated shell with the hotbar nav and footer', function () {
     $user = User::factory()->create();
 
