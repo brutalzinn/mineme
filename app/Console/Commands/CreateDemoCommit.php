@@ -2,16 +2,14 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Commit;
+use App\Exceptions\NoChangesToCommitException;
 use App\Models\CommitFile;
 use App\Models\Modpack;
-use App\Services\BlobStore;
-use App\Services\SnapshotDiffer;
+use App\Services\CommitService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 
 #[Signature('app:create-demo-commit {action}')]
 #[Description('Advance the demo modpack to its next commit, to test incremental sync (not just fresh install).')]
@@ -19,8 +17,12 @@ class CreateDemoCommit extends Command
 {
     /**
      * Execute the console command.
+     *
+     * This is a thin CLI wrapper — all the actual commit-creation logic
+     * (snapshot resolution, blob ingestion, diffing, transaction) lives in
+     * CommitService.
      */
-    public function handle(BlobStore $blobStore, SnapshotDiffer $differ): int
+    public function handle(CommitService $commitService): int
     {
         $modpack = Modpack::where('slug', 'demo-pack')->first();
 
@@ -30,59 +32,41 @@ class CreateDemoCommit extends Command
             return self::FAILURE;
         }
 
-        $oldHead = $modpack->headCommit;
-        $oldSnapshot = CommitFile::where('commit_id', $oldHead->id)->pluck('file_hash', 'file_path')->all();
+        $oldHeadId = $modpack->head_commit_id;
 
         $stagingDir = storage_path('app/mineme-staging');
         File::ensureDirectoryExists($stagingDir);
 
-        $newSnapshot = $oldSnapshot;
-
-        match ($this->argument('action')) {
-            'update' => $this->applyUpdate($blobStore, $stagingDir, $newSnapshot),
-            'remove' => $this->applyRemoval($newSnapshot),
+        [$filesToPut, $pathsToDelete] = match ($this->argument('action')) {
+            'update' => $this->updateChanges($stagingDir),
+            'remove' => $this->removalChanges(),
             default => throw new \InvalidArgumentException('action must be "update" or "remove"'),
         };
 
-        $diff = $differ->diff($oldSnapshot, $newSnapshot);
-
-        if (! $diff['add'] && ! $diff['modify'] && ! $diff['delete']) {
+        try {
+            $commit = $commitService->createCommit(
+                $modpack,
+                filesToPut: $filesToPut,
+                pathsToDelete: $pathsToDelete,
+                message: 'Demo commit: '.$this->argument('action'),
+            );
+        } catch (NoChangesToCommitException) {
             $this->warn('Nothing changed - not creating an empty commit.');
 
             return self::FAILURE;
         }
 
-        $commitId = $this->generateUniqueCommitId();
+        $byType = CommitFile::where('commit_id', $commit->id)->get()->groupBy('change_type');
 
-        $commit = Commit::create([
-            'id' => $commitId,
-            'modpack_id' => $modpack->id,
-            'parent_id' => $oldHead->id,
-            'message' => 'Demo commit: '.$this->argument('action'),
-        ]);
+        $oldPaths = CommitFile::where('commit_id', $oldHeadId)->pluck('file_path');
+        $newPaths = CommitFile::where('commit_id', $commit->id)->pluck('file_path');
+        $deleted = $oldPaths->diff($newPaths);
 
-        foreach ($newSnapshot as $path => $hash) {
-            $changeType = match (true) {
-                isset($diff['add'][$path]) => 'added',
-                isset($diff['modify'][$path]) => 'modified',
-                default => 'unchanged',
-            };
-
-            CommitFile::create([
-                'commit_id' => $commit->id,
-                'file_path' => $path,
-                'file_hash' => $hash,
-                'change_type' => $changeType,
-            ]);
-        }
-
-        $modpack->update(['head_commit_id' => $commit->id]);
-
-        $this->info("Created commit {$commit->id} (parent {$oldHead->id}).");
-        $this->line('  add:    '.implode(', ', array_keys($diff['add'])) ?: '  add:    (none)');
-        $this->line('  modify: '.implode(', ', array_keys($diff['modify'])) ?: '  modify: (none)');
-        $this->line('  delete: '.implode(', ', array_keys($diff['delete'])) ?: '  delete: (none)');
-        $this->line("  Try: curl \"http://localhost:8000/api/modpacks/{$modpack->slug}/diff?current_commit={$oldHead->id}\"");
+        $this->info("Created commit {$commit->id} (parent {$oldHeadId}).");
+        $this->line('  added:    '.($byType->get('added')?->pluck('file_path')->implode(', ') ?: '(none)'));
+        $this->line('  modified: '.($byType->get('modified')?->pluck('file_path')->implode(', ') ?: '(none)'));
+        $this->line('  deleted:  '.($deleted->isNotEmpty() ? $deleted->implode(', ') : '(none)'));
+        $this->line("  Try: curl \"http://localhost:8000/api/modpacks/{$modpack->slug}/diff?current_commit={$oldHeadId}\"");
 
         return self::SUCCESS;
     }
@@ -90,36 +74,38 @@ class CreateDemoCommit extends Command
     /**
      * Modify the existing file's content (new hash) and add two new files -
      * one that stays, one we'll delete in a follow-up "remove" commit.
+     *
+     * @return array{0: array<string,string>, 1: array<int,string>}
      */
-    protected function applyUpdate(BlobStore $blobStore, string $stagingDir, array &$snapshot): void
+    protected function updateChanges(string $stagingDir): array
     {
         $helloPath = $stagingDir.'/hello-mod-v2.txt';
         File::put($helloPath, "this is a test file synced by the mineme pipeline (updated content, v2)\n");
-        $snapshot['mods/hello-mod.txt'] = $blobStore->store($helloPath)->hash;
 
         $secondPath = $stagingDir.'/second-mod.txt';
         File::put($secondPath, "a second placeholder file, added in commit 2\n");
-        $snapshot['mods/second-mod.txt'] = $blobStore->store($secondPath)->hash;
 
         $tempPath = $stagingDir.'/to-be-deleted.txt';
         File::put($tempPath, "this file exists only to be deleted in commit 3\n");
-        $snapshot['mods/to-be-deleted.txt'] = $blobStore->store($tempPath)->hash;
+
+        return [
+            [
+                'mods/hello-mod.txt' => $helloPath,
+                'mods/second-mod.txt' => $secondPath,
+                'mods/to-be-deleted.txt' => $tempPath,
+            ],
+            [],
+        ];
     }
 
     /**
-     * Remove the file that commit 2 added specifically to be deleted here.
+     * Remove the file that the "update" action added specifically to be
+     * deleted here.
+     *
+     * @return array{0: array<string,string>, 1: array<int,string>}
      */
-    protected function applyRemoval(array &$snapshot): void
+    protected function removalChanges(): array
     {
-        unset($snapshot['mods/to-be-deleted.txt']);
-    }
-
-    protected function generateUniqueCommitId(): string
-    {
-        do {
-            $candidate = substr(sha1(Str::uuid().microtime(true)), 0, 12);
-        } while (Commit::where('id', $candidate)->exists());
-
-        return $candidate;
+        return [[], ['mods/to-be-deleted.txt']];
     }
 }

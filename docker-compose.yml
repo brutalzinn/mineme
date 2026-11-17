@@ -1,0 +1,63 @@
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: web
+    ports:
+      - "8080:80"
+    volumes:
+      # Uploaded blobs must be reachable through the public/storage symlink.
+      - ./storage/app/public:/var/www/html/storage/app/public
+    depends_on:
+      - app
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    env_file:
+      - .env.docker
+    volumes:
+      # Bind-mount so uploaded blobs survive container rebuilds.
+      - ./storage/app/public:/var/www/html/storage/app/public
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  queue-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    command: php artisan queue:work database --tries=3 --timeout=120
+    env_file:
+      - .env.docker
+    volumes:
+      - ./storage/app/public:/var/www/html/storage/app/public
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: mineme
+      MYSQL_USER: mineme
+      MYSQL_PASSWORD: mineme_secret
+      MYSQL_ROOT_PASSWORD: root_secret
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "mineme", "-pmineme_secret"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  mysql-data:

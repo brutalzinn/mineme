@@ -1,0 +1,49 @@
+# Architecture
+
+```
+Creator (browser)                     Laravel backend                         Player (Windows)
+  ModpackWizard / CommitEditor ──► staging dir ─► ProcessModpackCommit job        Forge mod
+                                               └► CommitService ─► BlobStore      │
+                                                       │               │          │ GET /api/modpacks/{slug}/diff
+                                                 commits, commit_files  file_blobs ◄┘ then download blob URLs
+                                                                       (public disk)
+```
+
+## Data model
+
+Each commit stores a full snapshot, not a delta.
+
+| Table | Key | Notes |
+|---|---|---|
+| `modpacks` | int `id`, unique `slug` | `loader_type` (forge or fabric), `mc_version`, `head_commit_id` pointing at the latest commit |
+| `commits` | `char(12)` `id` | `parent_id`, `message`. Immutable: `created_at` only. |
+| `commit_files` | int `id`, unique (`commit_id`, `file_path`) | One row for **every** file in the commit's tree. `change_type` is added, modified, or unchanged. Deleted files have no row. |
+| `file_blobs` | `char(40)` SHA1 `hash` | `size_bytes`, `mime_type`, `storage_path`. Immutable and shared across modpacks. |
+| `commit_jobs` | int `id` | Tracks an async publish: `status` is pending, processing, done, or failed. Also holds `error_message` and `resulting_commit_id`. |
+
+Because every commit holds its full tree, any commit's contents load as `path => hash` with one query. Diffing two commits never walks the parent chain.
+
+## Backend services (`app/Services`)
+
+- **`SnapshotDiffer`** is a pure function that takes two `path => hash` arrays and returns add, modify, and delete sets. It has no framework dependencies; keep it that way.
+- **`BlobStore`** is content-addressable storage on the `public` disk at `blobs/{hash[0:2]}/{hash[2:6]}/{hash}`. Storing identical bytes twice does nothing, and a race on duplicate inserts is handled.
+- **`CommitService::createCommit($modpack, $filesToPut, $pathsToDelete, $message)`** is the **only** place that creates commits. It applies the changes to the head snapshot and diffs the result. If nothing changed, it throws `NoChangesToCommitException`. Otherwise it writes the commit and its `commit_files` rows and moves `head_commit_id`, all in one transaction. Console commands, jobs, and Livewire components are thin wrappers around it.
+- **`ModpackDiffService::resolve($modpack, $currentCommit)`** builds the manifest the client needs to get from its current commit to HEAD. See [sync-api.md](sync-api.md).
+
+## Publish flow (web UI)
+
+1. The creator uses `ModpackWizard` (`/modpacks/create`) or `CommitEditor` (`/modpacks/{slug}/edit`). Both are Livewire components that use `WithFileUploads`.
+2. On publish, the component copies uploads out of Livewire's temporary storage into `storage/app/mineme-staging/{uuid}/<relative path>`. It then creates a `CommitJob` with status pending and dispatches `ProcessModpackCommit`.
+3. The job, which runs on the database queue, calls `CommitService` and updates the `CommitJob` row.
+4. The UI polls `checkCommitJobStatus()` until the job is done or failed.
+
+Tests run with `QUEUE_CONNECTION=sync`, so the job runs inline.
+
+## Forge mod (`forge-mod/`)
+
+- **`com.mineme.sync.core`** contains `ModpackSyncEngine`, `ModpackManifest`, `PackState`, `SyncProgress`, `RestartManager`, and `UnknownCommitException`. It **must not import Forge or Minecraft classes** (slf4j is the only exception) so it can be unit tested with plain JUnit.
+  - The engine downloads in parallel (4 threads), verifies each file's SHA1, deletes removed files, and saves the current commit to `config/mineme/pack-state.json`.
+  - `resolveSafe()` resolves every relative path under the game directory and rejects path traversal.
+  - Sync is offline-first: any network failure is logged and startup continues.
+- **`com.mineme.sync`** (`MineMeMod`, `Config`) is the Forge glue: `FMLCommonSetupEvent` and `ForgeConfigSpec` (`apiBaseUrl`, `modpackSlug`).
+- **`com.mineme.sync.client`** is client-only. `ClientEvents` swaps the title screen for `ModpackSyncScreen` once per session. That screen polls `SyncProgress` and offers Restart or Continue when files changed.

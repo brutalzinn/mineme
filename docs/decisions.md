@@ -1,0 +1,25 @@
+# Decisions and constraints
+
+These were decided by the project owner. Don't reopen them unless asked.
+
+## Scope
+
+- **Forge 1.20.1 only for now.** Fabric support is deferred, even though the schema accepts `loader_type = fabric`.
+- The current priority is a solid client sync experience: the sync engine, the in-game progress screen, and the restart prompt.
+
+## Product
+
+- **Files can live at any path in the modpack.** Creators must be able to add, update, and delete files anywhere (`mods/`, `config/`, `resourcepacks/`, `shaderpacks/`, nested folders, and so on). Upload UIs need a real path input or folder-preserving upload. Fixed "drop zone" pickers were rejected.
+- **Managing files has to be easy for creators.** Prefer simple, low-friction add, update, and delete over power-user workflows. This matters most in `CommitEditor`.
+- **Automatic restart may fail, and that is fine.** On Windows with TLauncher, `ProcessHandle` returns no command line, so `RestartManager` shows a "restart manually" message. This was accepted as good enough, so don't spend time fixing it.
+
+## Infrastructure
+
+- **Keep it simple.** Use Laravel's `database` driver for queue, cache, and session. **No Redis.** When in doubt, pick the simplest option.
+- Local development uses SQLite. Docker uses MySQL 8. Tests use in-memory SQLite.
+- Blobs live on the `public` disk and are served as static files. They are never streamed through PHP.
+
+## Design
+
+- Each commit stores a full snapshot rather than deltas (see [architecture.md](architecture.md)). This uses more rows but keeps diffs to two simple queries.
+- Commits and blobs are immutable. A change always creates a new commit, and an identical snapshot is rejected (`NoChangesToCommitException`), never saved as an empty commit.

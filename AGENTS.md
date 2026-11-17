@@ -1,3 +1,7 @@
+# AGENTS.md
+
+MineMe is a Laravel backend plus a Forge 1.20.1 client mod (`forge-mod/`) for syncing Minecraft modpacks. **Read [`docs/README.md`](docs/README.md) first.** It covers architecture, the sync API contract, project decisions, and how to build and test. When you change behavior those docs describe, update them in the same change.
+
 <laravel-boost-guidelines>
 # Laravel Application
 

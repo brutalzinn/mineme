@@ -92,6 +92,21 @@ public class ModpackSyncEngine {
         ModpackManifest manifest;
         try {
             manifest = fetchDiff(currentCommit);
+        } catch (UnknownCommitException e) {
+            // Self-heal: the server no longer knows about our cached commit (e.g. the
+            // backend's data was reset). Discard it and retry exactly once as a fresh
+            // install, rather than getting permanently stuck on every future launch.
+            logger.warn("[MineMe] Server does not recognize local commit {}; resetting and re-syncing from scratch. Cause: {}",
+                    currentCommit, e.toString());
+            SyncProgress.INSTANCE.checking("Local state is stale; resetting and re-checking for updates...");
+            try {
+                manifest = fetchDiff(null);
+            } catch (Exception retryFailure) {
+                logger.warn("[MineMe] Retry after unknown-commit reset also failed; continuing offline. Cause: {}",
+                        retryFailure.toString());
+                SyncProgress.INSTANCE.failed("Could not reach modpack sync server; continuing offline.");
+                return;
+            }
         } catch (Exception e) {
             logger.warn("[MineMe] Could not reach modpack sync server ({}); continuing offline. Cause: {}",
                     apiBaseUrl, e.toString());
@@ -170,6 +185,13 @@ public class ModpackSyncEngine {
                 .build();
 
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() == 409) {
+            // Backend's way of saying "I've never heard of that commit id" - typically
+            // because the backend's data was reset/migrated out from under us. This is
+            // recoverable (retry as a fresh install), unlike a generic server error.
+            throw new UnknownCommitException(
+                    "Server does not recognize local commit '" + currentCommit + "': " + response.body());
+        }
         if (response.statusCode() / 100 != 2) {
             throw new IOException("Diff endpoint returned HTTP " + response.statusCode() + ": " + response.body());
         }

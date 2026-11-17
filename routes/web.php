@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\ModpackController;
+use App\Livewire\CommitEditor;
+use App\Livewire\ModpackWizard;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome');
@@ -11,5 +14,17 @@ Route::view('dashboard', 'dashboard')
 Route::view('profile', 'profile')
     ->middleware(['auth'])
     ->name('profile');
+
+Route::get('modpacks/create', ModpackWizard::class)
+    ->middleware(['auth', 'verified'])
+    ->name('modpacks.create');
+
+Route::get('modpacks/{slug}/edit', CommitEditor::class)
+    ->middleware(['auth', 'verified'])
+    ->name('modpacks.edit');
+
+Route::get('modpacks/{slug}', [ModpackController::class, 'show'])
+    ->middleware(['auth', 'verified'])
+    ->name('modpacks.show');
 
 require __DIR__.'/auth.php';

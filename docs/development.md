@@ -1,0 +1,48 @@
+# Development
+
+## Environment
+
+- The code runs in **WSL2 Ubuntu**, with PHP 8.4, Composer, Node, and JDK 17.
+- **Minecraft runs on Windows** through TLauncher, using the Forge 1.20.1 profile. From WSL, the Windows game folder is `/mnt/c/Users/rober/AppData/Roaming/.minecraft/`.
+- On this machine, `localhost:8000` is reachable from Windows into WSL2. If the networking mode changes, see `forge-mod/README.md` for the fallback that uses the WSL IP address.
+- `sudo` needs a real terminal. Agents can't run it, so ask the user to run it themselves.
+
+## Backend
+
+```sh
+composer setup                                  # first-time setup
+php artisan serve --host=0.0.0.0 --port=8000    # API and UI (the mod defaults to :8000)
+php artisan queue:work --tries=3                # required for wizard and editor publishes
+composer dev                                    # alternative: runs all dev processes
+
+php artisan app:seed-demo-modpack               # creates slug `demo-pack` with one commit
+php artisan app:create-demo-commit update       # next commit: modify plus two adds
+php artisan app:create-demo-commit remove       # next commit: delete one file
+curl "http://localhost:8000/api/modpacks/demo-pack/diff"
+```
+
+## Tests and style
+
+```sh
+composer test                                   # whole Pest suite
+./vendor/bin/pest tests/Feature/Api/ModpackDiffApiTest.php
+./vendor/bin/pest --filter="test name"
+./vendor/bin/pint                               # format PHP
+```
+
+Tests under `Feature/` and `Unit/Services/` use `RefreshDatabase` on in-memory SQLite, with the queue set to `sync`.
+
+## Forge mod
+
+```sh
+cd forge-mod
+./gradlew build      # -> build/libs/mineme-0.1.0.jar (the first run takes several minutes)
+./gradlew test       # JUnit 5, covers the core package only
+cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/"
+```
+
+`./gradlew runClient` cannot work here because there is no display and the real client runs on Windows. Verify in game through TLauncher, and check `.minecraft/logs/latest.log` for lines prefixed `[MineMe]`.
+
+## Docker
+
+`docker compose up` runs nginx on `:8080`, the PHP app, a `queue-worker` using the database driver, and MySQL 8, with settings from `.env.docker`. `storage/app/public` is bind-mounted so blobs survive rebuilds.
