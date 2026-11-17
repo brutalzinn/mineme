@@ -47,4 +47,15 @@ cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mo
 
 First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` with the output of `php artisan key:generate --show`. `.env.docker` is gitignored.
 
-`docker compose up` runs nginx on `:8080`, the PHP app, a `queue-worker` using the database driver, and MySQL 8, with settings from `.env.docker`. `storage/app/public` is bind-mounted so blobs survive rebuilds.
+`docker compose up -d --build` starts everything the project needs:
+
+- nginx on **`:8000`**, the same port the mod uses by default
+- the PHP app, which runs migrations on startup
+- a `queue-worker` using the database driver
+- MySQL 8
+
+Settings come from `.env.docker`. The `storage-app` named volume holds `storage/app` and is shared by the app, the worker, and nginx. The app stages uploads there, the worker ingests them, and nginx serves the blobs. Data survives rebuilds. `docker compose down -v` wipes it.
+
+Don't run `php artisan serve` at the same time, because both use port 8000. Seed the demo pack with `docker compose exec app php artisan app:seed-demo-modpack`.
+
+Docker Desktop must have WSL integration enabled for this distro (Settings → Resources → WSL integration).

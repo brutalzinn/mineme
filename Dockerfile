@@ -61,6 +61,7 @@ RUN composer dump-autoload --optimize --no-dev \
 
 # PHP runtime overrides (upload limits, etc.)
 COPY docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
+COPY --chmod=755 docker/php/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 # Writable dirs for www-data
 RUN chown -R www-data:www-data storage bootstrap/cache \
@@ -69,6 +70,7 @@ RUN chown -R www-data:www-data storage bootstrap/cache \
 USER www-data
 
 EXPOSE 9000
+ENTRYPOINT ["entrypoint.sh"]
 CMD ["php-fpm"]
 
 # ---------------------------------------------------------------------------

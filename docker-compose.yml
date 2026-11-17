@@ -5,10 +5,11 @@ services:
       dockerfile: Dockerfile
       target: web
     ports:
-      - "8080:80"
+      # Port 8000 matches the Forge mod's default apiBaseUrl.
+      - "8000:80"
     volumes:
-      # Uploaded blobs must be reachable through the public/storage symlink.
-      - ./storage/app/public:/var/www/html/storage/app/public
+      # Blobs must be reachable through the public/storage symlink.
+      - storage-app:/var/www/html/storage/app:ro
     depends_on:
       - app
     restart: unless-stopped
@@ -20,9 +21,11 @@ services:
       target: app
     env_file:
       - .env.docker
+    environment:
+      RUN_MIGRATIONS: "true"
     volumes:
-      # Bind-mount so uploaded blobs survive container rebuilds.
-      - ./storage/app/public:/var/www/html/storage/app/public
+      # Shared with queue-worker: uploads are staged here and ingested by the worker.
+      - storage-app:/var/www/html/storage/app
     depends_on:
       mysql:
         condition: service_healthy
@@ -37,8 +40,10 @@ services:
     env_file:
       - .env.docker
     volumes:
-      - ./storage/app/public:/var/www/html/storage/app/public
+      - storage-app:/var/www/html/storage/app
     depends_on:
+      app:
+        condition: service_started
       mysql:
         condition: service_healthy
     restart: unless-stopped
@@ -61,3 +66,4 @@ services:
 
 volumes:
   mysql-data:
+  storage-app:

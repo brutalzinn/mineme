@@ -40,7 +40,7 @@ Forge mod (run from `forge-mod/`):
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
-Docker (`docker-compose.yml`) runs nginx on port 8080, the PHP app, a `queue-worker` using the `database` driver, and MySQL 8, with settings from `.env.docker`. Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
+Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
 
 ## Architecture
 

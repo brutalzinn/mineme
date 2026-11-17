@@ -5,6 +5,7 @@ These were decided by the project owner. Don't reopen them unless asked.
 ## Scope
 
 - **Forge 1.20.1 only for now.** Fabric support is deferred, even though the schema accepts `loader_type = fabric`.
+- **No modpack ownership checks for now.** Any logged-in user can edit any pack. This was decided on 2026-11-17, so don't add authorization unless asked.
 - The current priority is a solid client sync experience: the sync engine, the in-game progress screen, and the restart prompt.
 
 ## Product
