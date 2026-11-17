@@ -16,6 +16,7 @@ php artisan queue:work --tries=3                # required for wizard and editor
 composer dev                                    # alternative: runs all dev processes
 
 php artisan app:seed-demo-modpack               # creates slug `demo-pack` with one commit
+php artisan mineme:ingest-ftp                   # publish whatever is waiting in the SFTP inboxes
 php artisan app:create-demo-commit update       # next commit: modify plus two adds
 php artisan app:create-demo-commit remove       # next commit: delete one file
 curl "http://localhost:8000/api/modpacks/demo-pack/diff"
@@ -63,9 +64,22 @@ First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` w
 - nginx on **`:8000`**, the same port the mod uses by default
 - the PHP app, which runs migrations on startup
 - a `queue-worker` using the database driver
+- a `scheduler`, which runs `mineme:ingest-ftp` every minute
+- `sftpgo`, the SFTP endpoint on **`:2022`** (SFTP only)
 - MySQL 8
 
-Settings come from `.env.docker`. The `storage-app` named volume holds `storage/app` and is shared by the app, the worker, and nginx. The app stages uploads there, the worker ingests them, and nginx serves the blobs. Data survives rebuilds. `docker compose down -v` wipes it.
+Settings come from `.env.docker`. The `storage-app` named volume holds `storage/app` and is shared by the app, the worker, the scheduler, and nginx. The app stages uploads there, the worker ingests them, and nginx serves the blobs. The `sftp-inbox` volume is mounted at `/srv/ftp` in SFTPGo and at `storage/app/mineme-ftp-inbox` everywhere else; `sftpgo-data` holds SFTPGo's own database. Data survives rebuilds. `docker compose down -v` wipes it.
+
+### SFTP smoke test
+
+Open a pack's settings page (`/modpacks/{slug}/settings`), create the SFTP login, and copy the password shown once. Then, from the host:
+
+```sh
+sftp -P 2022 ftp-pack@localhost      # username = the modpack slug
+put -r mods config                    # any paths, nested as deep as you like
+```
+
+Within a minute (or immediately with **Publish pending uploads now**) the new version appears in the pack's History. SFTPGo's admin UI is not published; the app talks to its REST API over the Docker network with the `SFTPGO_*` settings in `.env.docker`.
 
 Don't run `php artisan serve` at the same time, because both use port 8000. Seed the demo pack with `docker compose exec app php artisan app:seed-demo-modpack`.
 

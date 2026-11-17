@@ -26,6 +26,8 @@ services:
     volumes:
       # Shared with queue-worker: uploads are staged here and ingested by the worker.
       - storage-app:/var/www/html/storage/app
+      # Shared with sftpgo: SFTP uploads land here for mineme:ingest-ftp.
+      - sftp-inbox:/var/www/html/storage/app/mineme-ftp-inbox
     depends_on:
       mysql:
         condition: service_healthy
@@ -41,11 +43,55 @@ services:
       - .env.docker
     volumes:
       - storage-app:/var/www/html/storage/app
+      - sftp-inbox:/var/www/html/storage/app/mineme-ftp-inbox
     depends_on:
       app:
         condition: service_started
       mysql:
         condition: service_healthy
+    restart: unless-stopped
+
+  # Runs the minute-by-minute SFTP ingest schedule (and the daily pruning).
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    command: php artisan schedule:work
+    env_file:
+      - .env.docker
+    volumes:
+      - storage-app:/var/www/html/storage/app
+      - sftp-inbox:/var/www/html/storage/app/mineme-ftp-inbox
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # SFTP-only endpoint: one virtual user per modpack, backed by the Laravel app
+  # through the REST API. Plain FTP and FTPS stay disabled.
+  sftpgo:
+    image: drakkan/sftpgo:v2.6
+    environment:
+      # First boot creates this admin; the app uses it to manage virtual users.
+      SFTPGO_DATA_PROVIDER__CREATE_DEFAULT_ADMIN: "1"
+      SFTPGO_DEFAULT_ADMIN_USERNAME: admin
+      SFTPGO_DEFAULT_ADMIN_PASSWORD: admin_secret
+      # World-readable/writable files so both containers can use the volume.
+      SFTPGO_COMMON__UMASK: "0000"
+      # Uploads land here first and are renamed into place when complete, so
+      # the one-minute ingest never commits a half-uploaded file.
+      SFTPGO_COMMON__TEMP_PATH: "/srv/ftp/.tmp"
+      SFTPGO_SFTPD__BIND_PORT: "2022"
+      SFTPGO_HTTPD__BIND_PORT: "8080"
+      # 0 disables the protocol completely (port 2121 is not published anyway).
+      SFTPGO_FTPD__BIND_PORT: "0"
+      SFTPGO_WEBDAVD__BIND_PORT: "0"
+    ports:
+      - "2022:2022"
+    volumes:
+      - sftpgo-data:/var/lib/sftpgo
+      - sftp-inbox:/srv/ftp
     restart: unless-stopped
 
   mysql:
@@ -69,3 +115,5 @@ services:
 volumes:
   mysql-data:
   storage-app:
+  sftpgo-data:
+  sftp-inbox:

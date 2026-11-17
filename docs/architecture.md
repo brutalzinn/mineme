@@ -20,6 +20,7 @@ Each commit stores a full snapshot, not a delta.
 | `commit_files` | int `id`, unique (`commit_id`, `file_path`) | One row for **every** file in the commit's tree. `change_type` is added, modified, or unchanged. Deleted files have no row. |
 | `file_blobs` | `char(40)` SHA1 `hash` | `size_bytes`, `mime_type`, `storage_path`. Immutable and shared across modpacks. |
 | `commit_jobs` | int `id` | Tracks an async publish: `status` is pending, processing, done, or failed. Also holds `error_message` and `resulting_commit_id`. |
+| `ftp_accounts` | int `id`, unique `modpack_id`, unique `username` | Optional per-modpack SFTP login: encrypted `password`, `enabled`, `last_ingested_at`, `last_error`. |
 
 Because every commit holds its full tree, any commit's contents load as `path => hash` with one query. Diffing two commits never walks the parent chain.
 
@@ -30,6 +31,8 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 - **`CommitService::createCommit($modpack, $filesToPut, $pathsToDelete, $message)`** is the **only** place that creates commits. It applies the changes to the head snapshot and diffs the result. If nothing changed, it throws `NoChangesToCommitException`. Otherwise it writes the commit and its `commit_files` rows and moves `head_commit_id`, all in one transaction. Console commands, jobs, and Livewire components are thin wrappers around it.
 - **`CommitService::rollbackTo($modpack, $commitId)`** restores an earlier commit's tree. It never rewrites history: it creates a new head commit (parent = current head) whose snapshot equals the target's, so every client simply syncs forward. Blobs already exist, so nothing is re-uploaded. Exposed as `POST /modpacks/{slug}/rollback/{commit}` (owner only) from the History list on the pack page.
 - **`ModpackDiffService::resolve($modpack, $currentCommit)`** builds the manifest the client needs to get from its current commit to HEAD. See [sync-api.md](sync-api.md).
+- **`FtpAccountService`** creates, rotates and revokes the single SFTPGo login a modpack can have, through `SftpgoClient` (SFTPGo REST API, API key or cached JWT). Usernames are the modpack slug; the home directory is `{ftp.home_root}/{username}`.
+- **`FtpIngestService`** moves every file in a modpack's SFTP inbox into `storage/app/mineme-ftp-staging/{uuid}/`, creates a `CommitJob` and dispatches `ProcessModpackCommit`. Junk files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) are deleted, unsafe paths go through `ModpackPath::normalize` and are left in place with `last_error` set. `mineme:ingest-ftp` runs every minute and ingests every enabled account; the settings page has a "Publish pending uploads now" button that does the same for one pack. `ProcessModpackCommit` deletes the staging copies once the blobs exist.
 
 ## Publish flow (web UI)
 

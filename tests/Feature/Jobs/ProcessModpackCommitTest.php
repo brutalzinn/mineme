@@ -118,3 +118,29 @@ it('marks the job failed (without throwing) when there are zero net changes', fu
     expect($secondJob->status)->toBe('failed');
     expect($secondJob->error_message)->not->toBeNull();
 });
+
+it('deletes SFTP staging copies after a successful commit but keeps normal staging files', function () {
+    $stagingDir = storage_path('app/mineme-ftp-staging/'.uniqid());
+    File::ensureDirectoryExists($stagingDir.'/mods');
+    $ftpFile = $stagingDir.'/mods/from-sftp.jar';
+    File::put($ftpFile, 'sftp bytes');
+
+    $normalFile = $this->tmpDir.'/from-browser.jar';
+    File::put($normalFile, 'browser bytes');
+
+    $commitJob = CommitJob::create(['modpack_id' => $this->modpack->id, 'status' => 'pending']);
+
+    (new ProcessModpackCommit(
+        $this->modpack->id,
+        ['mods/from-sftp.jar' => $ftpFile, 'mods/from-browser.jar' => $normalFile],
+        [],
+        'uploaded via SFTP',
+        $commitJob->id,
+    ))->handle(app(CommitService::class));
+
+    expect($commitJob->refresh()->status)->toBe('done')
+        ->and(File::exists($ftpFile))->toBeFalse()
+        ->and(File::exists($normalFile))->toBeTrue();
+
+    File::deleteDirectory($stagingDir);
+});

@@ -20,6 +20,7 @@ These were decided by the project owner. Don't reopen them unless asked.
 - **Keep it simple.** Use Laravel's `database` driver for queue, cache, and session. **No Redis.** When in doubt, pick the simplest option.
 - Local development uses SQLite. Docker uses MySQL 8. Tests use in-memory SQLite.
 - Blobs live on the `public` disk and are served as static files. They are never streamed through PHP.
+- **Large uploads go over SFTP, not the browser.** `docker-compose.yml` runs one SFTPGo container (SFTP only; plain FTP, FTPS and WebDAV disabled) with virtual users managed by the app over the REST API. Each modpack has at most one `ftp_accounts` row. The SFTP volume (`sftp-inbox`) is mounted at `/srv/ftp` in SFTPGo and `storage/app/mineme-ftp-inbox` in the app, so ingesting is a local file move. `mineme:ingest-ftp` runs every minute on the `scheduler` service, and the settings page can publish immediately. FTP ingest never commits directly: it reuses `ProcessModpackCommit`/`CommitService`, the single commit path.
 
 ## Design
 

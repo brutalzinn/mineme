@@ -9,3 +9,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('app:prune-chunked-uploads')->daily();
+
+// SFTP uploads become commits within a minute, plus the manual "publish now"
+// action on the modpack settings page.
+Schedule::command('mineme:ingest-ftp')->everyMinute()->withoutOverlapping();

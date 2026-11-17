@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 
 class Modpack extends Model
@@ -31,6 +32,14 @@ class Modpack extends Model
     public function commits(): HasMany
     {
         return $this->hasMany(Commit::class);
+    }
+
+    /**
+     * The optional SFTP login creators use for large uploads.
+     */
+    public function ftpAccount(): HasOne
+    {
+        return $this->hasOne(FtpAccount::class);
     }
 
     /**

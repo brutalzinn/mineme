@@ -62,6 +62,8 @@ class ProcessModpackCommit implements ShouldQueue
                 $this->message,
             );
 
+            $this->deleteFtpStagingFiles();
+
             $commitJob->update([
                 'status' => 'done',
                 'resulting_commit_id' => $commit->id,
@@ -71,6 +73,21 @@ class ProcessModpackCommit implements ShouldQueue
                 'status' => 'failed',
                 'error_message' => $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * SFTP ingests copy uploads into a private staging directory before they
+     * are committed. Once the blobs exist the staging copies are garbage.
+     */
+    private function deleteFtpStagingFiles(): void
+    {
+        $stagingRoot = storage_path('app/mineme-ftp-staging').DIRECTORY_SEPARATOR;
+
+        foreach ($this->filesToPut as $localPath) {
+            if (str_starts_with($localPath, $stagingRoot)) {
+                @unlink($localPath);
+            }
         }
     }
 }
