@@ -45,4 +45,6 @@ cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mo
 
 ## Docker
 
+First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` with the output of `php artisan key:generate --show`. `.env.docker` is gitignored.
+
 `docker compose up` runs nginx on `:8080`, the PHP app, a `queue-worker` using the database driver, and MySQL 8, with settings from `.env.docker`. `storage/app/public` is bind-mounted so blobs survive rebuilds.
