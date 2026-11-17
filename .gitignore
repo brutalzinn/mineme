@@ -30,3 +30,6 @@ Thumbs.db
 
 .env.dusk.local
 /database/dusk.sqlite
+
+# Local agent knowledge (roadmap skill)
+/llm/
