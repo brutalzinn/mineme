@@ -73,19 +73,28 @@ it('does not advance past the loader_type step with an invalid value', function 
         ->assertSet('step', 4);
 });
 
-it('does not advance past the files step with no files staged', function () {
+it('allows publishing a modpack with no files, creating it without a commit', function () {
+    Queue::fake();
+
     Livewire::actingAs($this->user)
         ->test(ModpackWizard::class)
-        ->set('name', 'My Cool Pack')
+        ->set('name', 'Empty Pack')
         ->call('nextStep') // -> 2
         ->call('nextStep') // -> 3
         ->set('mcVersion', '1.20.1')
         ->call('nextStep') // -> 4
         ->set('loaderType', 'forge')
         ->call('nextStep') // -> 5
-        ->call('nextStep') // blocked: no files staged
-        ->assertHasErrors(['stagedFiles'])
-        ->assertSet('step', 5);
+        ->call('nextStep') // -> 6, no files needed
+        ->assertHasNoErrors()
+        ->assertSet('step', 6)
+        ->call('publish')
+        ->assertRedirect(route('modpacks.show', 'empty-pack'));
+
+    $modpack = Modpack::where('slug', 'empty-pack')->firstOrFail();
+    expect($modpack->head_commit_id)->toBeNull();
+    expect(CommitJob::count())->toBe(0);
+    Queue::assertNothingPushed();
 });
 
 it('blocks the files step when the uploaded file count does not match the staged path count', function () {

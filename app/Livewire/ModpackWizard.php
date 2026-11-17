@@ -125,12 +125,6 @@ class ModpackWizard extends Component
 
     protected function filesStepIsValid(): bool
     {
-        if (empty($this->stagedFiles)) {
-            $this->addError('stagedFiles', 'Drop at least one file (or a folder) to include in the modpack.');
-
-            return false;
-        }
-
         if (count($this->stagedFiles) !== count($this->stagedFilePaths)) {
             $this->addError('stagedFiles', 'Upload did not finish correctly - file count does not match path count. Try dropping again.');
 
@@ -171,6 +165,13 @@ class ModpackWizard extends Component
             'loader_type' => $this->loaderType,
             'mc_version' => $this->mcVersion,
         ]);
+
+        // Files are optional: an empty pack can be filled later from the editor (or FTP).
+        if (empty($this->stagedFiles)) {
+            $this->redirect(route('modpacks.show', $modpack->slug));
+
+            return;
+        }
 
         $filesToPut = $this->stageUploadsForJob($modpack);
 

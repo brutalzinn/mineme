@@ -28,6 +28,10 @@ Route::get('modpacks/{slug}/settings', ModpackSettings::class)
     ->middleware(['auth', 'verified'])
     ->name('modpacks.settings');
 
+Route::post('modpacks/{slug}/rollback/{commit}', [ModpackController::class, 'rollback'])
+    ->middleware(['auth', 'verified'])
+    ->name('modpacks.rollback');
+
 Route::get('modpacks/{slug}', [ModpackController::class, 'show'])
     ->middleware(['auth', 'verified'])
     ->name('modpacks.show');

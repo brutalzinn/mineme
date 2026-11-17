@@ -6,6 +6,7 @@ use App\Exceptions\NoChangesToCommitException;
 use App\Models\Commit;
 use App\Models\CommitFile;
 use App\Models\Modpack;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -45,6 +46,43 @@ class CommitService
             unset($newSnapshot[$path]);
         }
 
+        return $this->commitSnapshot($modpack, $oldSnapshot, $newSnapshot, $message);
+    }
+
+    /**
+     * Roll the modpack back to an earlier commit's file tree. This never
+     * rewrites history: it creates a NEW head commit (parented on the current
+     * head) whose snapshot equals the target's, so clients on any commit
+     * simply sync forward to the restored tree. Blobs already exist, so
+     * nothing is re-uploaded.
+     *
+     * @throws NoChangesToCommitException if the target tree equals the current head's
+     * @throws ModelNotFoundException if the commit is not part of this modpack
+     */
+    public function rollbackTo(Modpack $modpack, string $targetCommitId): Commit
+    {
+        $target = Commit::where('modpack_id', $modpack->id)->findOrFail($targetCommitId);
+
+        $targetSnapshot = CommitFile::where('commit_id', $target->id)
+            ->pluck('file_hash', 'file_path')
+            ->all();
+
+        return $this->commitSnapshot(
+            $modpack,
+            $this->headSnapshot($modpack),
+            $targetSnapshot,
+            'Rollback to '.$target->id.($target->message ? ' ('.$target->message.')' : ''),
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $oldSnapshot
+     * @param  array<string, string>  $newSnapshot
+     *
+     * @throws NoChangesToCommitException
+     */
+    protected function commitSnapshot(Modpack $modpack, array $oldSnapshot, array $newSnapshot, string $message): Commit
+    {
         $diff = $this->differ->diff($oldSnapshot, $newSnapshot);
 
         if (! $diff['add'] && ! $diff['modify'] && ! $diff['delete']) {

@@ -25,3 +25,4 @@ These were decided by the project owner. Don't reopen them unless asked.
 
 - Each commit stores a full snapshot rather than deltas (see [architecture.md](architecture.md)). This uses more rows but keeps diffs to two simple queries.
 - Commits and blobs are immutable. A change always creates a new commit, and an identical snapshot is rejected (`NoChangesToCommitException`), never saved as an empty commit.
+- **Rollback is a forward commit, not a head reset.** Moving `head_commit_id` back would leave clients on the newer commit fine, but would orphan history and break the "commits only move forward" model. A new commit with the old tree keeps the audit trail and needs no client changes.

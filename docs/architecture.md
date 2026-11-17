@@ -28,6 +28,7 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 - **`SnapshotDiffer`** is a pure function that takes two `path => hash` arrays and returns add, modify, and delete sets. It has no framework dependencies; keep it that way.
 - **`BlobStore`** is content-addressable storage on the `public` disk at `blobs/{hash[0:2]}/{hash[2:6]}/{hash}`. Storing identical bytes twice does nothing, and a race on duplicate inserts is handled.
 - **`CommitService::createCommit($modpack, $filesToPut, $pathsToDelete, $message)`** is the **only** place that creates commits. It applies the changes to the head snapshot and diffs the result. If nothing changed, it throws `NoChangesToCommitException`. Otherwise it writes the commit and its `commit_files` rows and moves `head_commit_id`, all in one transaction. Console commands, jobs, and Livewire components are thin wrappers around it.
+- **`CommitService::rollbackTo($modpack, $commitId)`** restores an earlier commit's tree. It never rewrites history: it creates a new head commit (parent = current head) whose snapshot equals the target's, so every client simply syncs forward. Blobs already exist, so nothing is re-uploaded. Exposed as `POST /modpacks/{slug}/rollback/{commit}` (owner only) from the History list on the pack page.
 - **`ModpackDiffService::resolve($modpack, $currentCommit)`** builds the manifest the client needs to get from its current commit to HEAD. See [sync-api.md](sync-api.md).
 
 ## Publish flow (web UI)

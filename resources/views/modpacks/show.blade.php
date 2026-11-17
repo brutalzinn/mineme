@@ -8,6 +8,10 @@
                 <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone">⚙️ Edit</a>
             </div>
 
+            @if (session('status'))
+                <div class="mc-panel" data-testid="flash-status">{{ session('status') }}</div>
+            @endif
+
             <div class="mc-panel">
                 @if ($modpack->description)
                     <p class="text-lg mb-4">{{ $modpack->description }}</p>
@@ -46,6 +50,15 @@
                         <div class="text-sm text-stone-600">
                             <span class="font-mono">{{ $commit->id }}</span>
                             · ➕ {{ $commit->added_count }} added · ✏️ {{ $commit->modified_count }} changed
+                            @if ($commit->id === $modpack->head_commit_id)
+                                · <span class="font-bold text-green-700">current</span>
+                            @elseif ($modpack->user_id === auth()->id())
+                                <form method="POST" action="{{ route('modpacks.rollback', ['slug' => $modpack->slug, 'commit' => $commit->id]) }}" class="inline"
+                                      onsubmit="return confirm('Roll the pack back to {{ $commit->id }}? Players will sync to this version on next launch. History is kept.')">
+                                    @csrf
+                                    <button type="submit" class="ml-2 underline text-amber-700" data-testid="rollback-{{ $commit->id }}">⏪ Roll back to this</button>
+                                </form>
+                            @endif
                         </div>
                     </div>
                 @empty

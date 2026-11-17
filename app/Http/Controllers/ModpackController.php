@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\NoChangesToCommitException;
 use App\Models\Modpack;
+use App\Services\CommitService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 
 class ModpackController extends Controller
 {
@@ -38,5 +42,26 @@ class ModpackController extends Controller
             'files' => $files,
             'commits' => $commits,
         ]);
+    }
+
+    /**
+     * Restore the pack to an earlier commit's tree by creating a new head
+     * commit (history is never rewritten). Players sync to it on next launch.
+     */
+    public function rollback(string $slug, string $commit, CommitService $commitService): RedirectResponse
+    {
+        $modpack = Modpack::where('slug', $slug)->firstOrFail();
+
+        abort_unless($modpack->user_id === Auth::id(), 403);
+
+        try {
+            $newCommit = $commitService->rollbackTo($modpack, $commit);
+        } catch (NoChangesToCommitException) {
+            return redirect()->route('modpacks.show', $slug)
+                ->with('status', 'The pack already matches version '.$commit.'.');
+        }
+
+        return redirect()->route('modpacks.show', $slug)
+            ->with('status', 'Rolled back to '.$commit.' (new version '.$newCommit->id.').');
     }
 }
