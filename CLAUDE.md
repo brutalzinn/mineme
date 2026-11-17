@@ -11,7 +11,7 @@ MineMe is a proof-of-concept Minecraft modpack sync system made of two parts tha
 - **Laravel 13 backend** (repo root): Livewire 3/Volt + Breeze UI, Pest tests. Creators publish modpack versions as git-style commits. Files are stored in content-addressable storage.
 - **Forge 1.20.1 client mod** (`forge-mod/`, Forge 47.4.28, Java 17): on game startup it asks the backend for a diff and downloads, replaces, or deletes files under the game directory. See `forge-mod/README.md` for install, config (`mineme-common.toml`: `apiBaseUrl`, `modpackSlug`), and on-screen behavior.
 
-Development happens in WSL2, while Minecraft (TLauncher) runs on Windows. Copy the built jar to `/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/`. Scope is Forge only for now; Fabric is deferred.
+Development happens in WSL2, while Minecraft (TLauncher) runs on Windows. Copy the built jar to `/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/`. A Fabric 1.20.1 client mod lives in `fabric-mod/` (see its README); it compiles the Forge project's `core` package and `ModpackSyncScreen` directly, so keep those free of Forge imports.
 
 ## Commands
 
@@ -38,6 +38,8 @@ Forge mod (run from `forge-mod/`):
 ./gradlew test                          # JUnit 5, covers com.mineme.sync.core only
 ./gradlew test --tests '*UnknownCommitTest'
 ```
+
+Fabric mod (run from `fabric-mod/`): `./gradlew build` -> `build/libs/mineme-fabric-0.1.0.jar`. No tests of its own; the shared engine is tested in `forge-mod/`.
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 

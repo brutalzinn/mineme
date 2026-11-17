@@ -13,7 +13,7 @@ you get a "Restart Game" / "Continue Without Restarting" choice. See section
 ## 1. Forge version this targets
 
 - Minecraft: `1.20.1`
-- Forge: `47.4.28` (the `1.20.1-recommended` build at the time this was built,
+- Forge: `47.4.28` (a Fabric build of the same mod lives in `../fabric-mod/`) (the `1.20.1-recommended` build at the time this was built,
   per `https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json`)
 
 Before using the built mod jar, make sure your TLauncher profile has a
