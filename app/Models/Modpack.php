@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Modpack extends Model
 {
@@ -30,6 +31,33 @@ class Modpack extends Model
     public function commits(): HasMany
     {
         return $this->hasMany(Commit::class);
+    }
+
+    /**
+     * Orders commits newest first by walking the parent chain from head, so
+     * the order never depends on clocks or on commits sharing a created_at
+     * second. Commits not reachable from head (should not happen) follow,
+     * newest first by created_at.
+     *
+     * @param  Collection<int, Commit>  $commits
+     * @return Collection<int, Commit>
+     */
+    public function orderHistory(Collection $commits): Collection
+    {
+        $byId = $commits->keyBy('id');
+        $ordered = [];
+        $commitId = $this->head_commit_id;
+
+        while ($commitId !== null && $byId->has($commitId) && ! isset($ordered[$commitId])) {
+            $ordered[$commitId] = $byId[$commitId];
+            $commitId = $byId[$commitId]->parent_id;
+        }
+
+        $unreachable = $commits
+            ->reject(fn (Commit $commit): bool => isset($ordered[$commit->id]))
+            ->sortByDesc('created_at');
+
+        return collect(array_values($ordered))->concat($unreachable->values());
     }
 
     /**

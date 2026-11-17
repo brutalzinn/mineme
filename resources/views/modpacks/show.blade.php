@@ -45,7 +45,7 @@
                     <div class="py-2 border-b-2 border-stone-300 last:border-0" data-testid="commit-row">
                         <div class="flex justify-between gap-4">
                             <span class="font-bold">{{ $commit->message ?: 'Update' }}</span>
-                            <span class="text-sm text-stone-500 whitespace-nowrap">{{ $commit->created_at?->diffForHumans() }}</span>
+                            <span class="text-sm text-stone-500 whitespace-nowrap">{{ $commit->created_at?->min(now())->diffForHumans() }}</span>
                         </div>
                         <div class="text-sm text-stone-600">
                             <span class="font-mono">{{ $commit->id }}</span>

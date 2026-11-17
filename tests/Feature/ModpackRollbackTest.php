@@ -106,3 +106,22 @@ it('shows a rollback button on older versions only', function () {
         ->assertSee('data-testid="rollback-'.$this->good->id.'"', false)
         ->assertDontSee('data-testid="rollback-'.$this->bad->id.'"', false);
 });
+
+it('lists history by parent chain even when commits share a timestamp', function () {
+    $rolledBack = app(CommitService::class)->rollbackTo($this->modpack->fresh(), $this->good->id);
+    Commit::query()->update(['created_at' => now()]);
+
+    $this->actingAs($this->owner)
+        ->get(route('modpacks.show', 'rollback-pack'))
+        ->assertOk()
+        ->assertSeeInOrder([$rolledBack->id, $this->bad->id, $this->good->id]);
+});
+
+it('never shows a commit time in the future', function () {
+    Commit::query()->update(['created_at' => now()->addMinutes(5)]);
+
+    $this->actingAs($this->owner)
+        ->get(route('modpacks.show', 'rollback-pack'))
+        ->assertOk()
+        ->assertDontSee('from now');
+});

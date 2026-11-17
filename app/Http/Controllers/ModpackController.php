@@ -34,8 +34,9 @@ class ModpackController extends Controller
                 'files as added_count' => fn ($q) => $q->where('change_type', 'added'),
                 'files as modified_count' => fn ($q) => $q->where('change_type', 'modified'),
             ])
-            ->orderByDesc('created_at')
             ->get();
+
+        $commits = $modpack->orderHistory($commits);
 
         return view('modpacks.show', [
             'modpack' => $modpack,

@@ -50,6 +50,8 @@ services:
 
   mysql:
     image: mysql:8.0
+    # Pin the server clock zone to UTC, matching APP_TIMEZONE / DB_TIMEZONE.
+    command: --default-time-zone=+00:00
     environment:
       MYSQL_DATABASE: mineme
       MYSQL_USER: mineme
