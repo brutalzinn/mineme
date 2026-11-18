@@ -21,6 +21,8 @@ it('renders the MineMe landing page', function () {
 });
 
 it('renders the guest shell in the Minecraft theme', function (string $path) {
+    config(['auth.registration_enabled' => true]);
+
     $this->get($path)
         ->assertOk()
         ->assertSee('mc-bg', false)
