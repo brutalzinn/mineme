@@ -70,5 +70,12 @@ new #[Layout('layouts.guest')] class extends Component
                 {{ __('Log in') }}
             </x-primary-button>
         </div>
+
+        @if (config('auth.registration_enabled'))
+            <p class="mt-6 text-center text-sm text-stone-700">
+                {{ __('New here?') }}
+                <a class="mc-link" href="{{ route('register') }}" wire:navigate data-testid="register-link">{{ __('Create an account') }}</a>
+            </p>
+        @endif
     </form>
 </div>

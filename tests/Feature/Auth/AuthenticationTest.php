@@ -83,4 +83,13 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
     }
+
+    public function test_login_screen_links_to_registration_only_when_enabled(): void
+    {
+        config(['auth.registration_enabled' => true]);
+        $this->get('/login')->assertSee('data-testid="register-link"', false);
+
+        config(['auth.registration_enabled' => false]);
+        $this->get('/login')->assertDontSee('data-testid="register-link"', false);
+    }
 }
