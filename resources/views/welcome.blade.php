@@ -42,7 +42,7 @@
                                 <a href="{{ route('dashboard') }}" wire:navigate class="mc-btn mc-btn-green">🧱 My modpacks</a>
                                 <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-blue">➕ New modpack</a>
                             @else
-                                @if (Route::has('register'))
+                                @if (config('auth.registration_enabled'))
                                     <a href="{{ route('register') }}" wire:navigate class="mc-btn mc-btn-green">Create an account</a>
                                 @endif
                                 <a href="{{ route('login') }}" wire:navigate class="mc-btn mc-btn-stone">Log in</a>

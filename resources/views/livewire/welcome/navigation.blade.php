@@ -5,7 +5,7 @@
     @else
         <a href="{{ route('login') }}" class="mc-btn mc-btn-stone mc-btn-sm">Log in</a>
 
-        @if (Route::has('register'))
+        @if (config('auth.registration_enabled'))
             <a href="{{ route('register') }}" class="mc-btn mc-btn-green mc-btn-sm">Register</a>
         @endif
     @endauth
