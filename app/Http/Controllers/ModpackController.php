@@ -7,7 +7,7 @@ use App\Models\Modpack;
 use App\Services\CommitService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class ModpackController extends Controller
 {
@@ -18,6 +18,8 @@ class ModpackController extends Controller
     public function show(string $slug): View
     {
         $modpack = Modpack::where('slug', $slug)->firstOrFail();
+
+        Gate::authorize('view', $modpack);
 
         $files = [];
 
@@ -53,7 +55,7 @@ class ModpackController extends Controller
     {
         $modpack = Modpack::where('slug', $slug)->firstOrFail();
 
-        abort_unless($modpack->user_id === Auth::id(), 403);
+        Gate::authorize('update', $modpack);
 
         try {
             $newCommit = $commitService->rollbackTo($modpack, $commit);

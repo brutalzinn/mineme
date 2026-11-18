@@ -12,6 +12,7 @@ use App\Support\ModpackPath;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -94,7 +95,7 @@ class CommitEditor extends Component
     {
         $modpack = Modpack::where('slug', $slug)->firstOrFail();
 
-        abort_unless($modpack->user_id === Auth::id(), 403);
+        Gate::authorize('update', $modpack);
 
         $this->modpack = $modpack;
         $this->stagingId = (string) Str::uuid();

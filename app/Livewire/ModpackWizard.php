@@ -8,6 +8,7 @@ use App\Models\Modpack;
 use App\Services\ChunkedUploadStore;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -150,6 +151,8 @@ class ModpackWizard extends Component
 
     public function publish(): void
     {
+        Gate::authorize('create', Modpack::class);
+
         $this->resetErrorBag();
 
         $this->validate([

@@ -6,6 +6,7 @@ use App\Models\FtpAccount;
 use App\Models\Modpack;
 use App\Services\FtpAccountService;
 use App\Services\FtpIngestService;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -38,6 +39,8 @@ class ModpackSettings extends Component
     public function mount(string $slug): void
     {
         $this->modpack = Modpack::where('slug', $slug)->firstOrFail();
+
+        Gate::authorize('update', $this->modpack);
         $this->name = $this->modpack->name;
         $this->description = (string) $this->modpack->description;
         $this->mcVersion = (string) $this->modpack->mc_version;
@@ -80,6 +83,8 @@ class ModpackSettings extends Component
 
     public function delete()
     {
+        Gate::authorize('delete', $this->modpack);
+
         $this->deleteCoverFile();
 
         if ($account = $this->modpack->ftpAccount) {

@@ -29,10 +29,21 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 - **`SnapshotDiffer`** is a pure function that takes two `path => hash` arrays and returns add, modify, and delete sets. It has no framework dependencies; keep it that way.
 - **`BlobStore`** is content-addressable storage on the `public` disk at `blobs/{hash[0:2]}/{hash[2:6]}/{hash}`. Storing identical bytes twice does nothing, and a race on duplicate inserts is handled.
 - **`CommitService::createCommit($modpack, $filesToPut, $pathsToDelete, $message)`** is the **only** place that creates commits. It applies the changes to the head snapshot and diffs the result. If nothing changed, it throws `NoChangesToCommitException`. Otherwise it writes the commit and its `commit_files` rows and moves `head_commit_id`, all in one transaction. Console commands, jobs, and Livewire components are thin wrappers around it.
-- **`CommitService::rollbackTo($modpack, $commitId)`** restores an earlier commit's tree. It never rewrites history: it creates a new head commit (parent = current head) whose snapshot equals the target's, so every client simply syncs forward. Blobs already exist, so nothing is re-uploaded. Exposed as `POST /modpacks/{slug}/rollback/{commit}` (owner only) from the History list on the pack page.
+- **`CommitService::rollbackTo($modpack, $commitId)`** restores an earlier commit's tree. It never rewrites history: it creates a new head commit (parent = current head) whose snapshot equals the target's, so every client simply syncs forward. Blobs already exist, so nothing is re-uploaded. Exposed as `POST /modpacks/{slug}/rollback/{commit}` (owner, `modpacks.manage-any` or admin) from the History list on the pack page.
 - **`ModpackDiffService::resolve($modpack, $currentCommit)`** builds the manifest the client needs to get from its current commit to HEAD. See [sync-api.md](sync-api.md).
 - **`FtpAccountService`** creates, rotates and revokes the single SFTPGo login a modpack can have, through `SftpgoClient` (SFTPGo REST API, API key or cached JWT). Usernames are the modpack slug; the home directory is `{ftp.home_root}/{username}`.
 - **`FtpIngestService`** moves every file in a modpack's SFTP inbox into `storage/app/mineme-ftp-staging/{uuid}/`, creates a `CommitJob` and dispatches `ProcessModpackCommit`. Junk files (`.DS_Store`, `Thumbs.db`, `desktop.ini`) are deleted, unsafe paths go through `ModpackPath::normalize` and are left in place with `last_error` set. `mineme:ingest-ftp` runs every minute and ingests every enabled account; the settings page has a "Publish pending uploads now" button that does the same for one pack. `ProcessModpackCommit` deletes the staging copies once the blobs exist.
+
+## Roles and authorization
+
+[spatie/laravel-permission](https://spatie.be/docs/laravel-permission) on `User` (`HasRoles`). Names live in `App\Support\Roles`.
+
+- Permissions: `modpacks.create`, `modpacks.manage-any`, `users.manage`. Roles: `admin` (all of them) and `creator` (`modpacks.create`).
+- `RolesAndPermissionsSeeder` is idempotent. A migration runs it (so roles exist everywhere, tests included) and gives every existing user `creator`. Self-registration, admin-created accounts and `UserFactory` all assign `creator`.
+- `Gate::before` in `AppServiceProvider` lets the `admin` role through every ability, so admins manage everything even without explicit permissions.
+- `ModpackPolicy`: view/update/delete = owner or `modpacks.manage-any`; create = `modpacks.create`. It's enforced in `ModpackController` (show, rollback), `CommitEditor` and `ModpackSettings` (mount, delete), `ModpackWizard::publish` and the `modpacks.create` route (`can:` middleware). `ModpackList` shows only the user's own packs unless they have `modpacks.manage-any`.
+- Admin area `/admin/users` (`App\Livewire\Admin\UserIndex`, `UserForm`) sits behind `permission:users.manage` (spatie middleware aliases are registered in `bootstrap/app.php`). Admins list, create (with an initial password or an emailed reset link), edit (name, email, roles, direct permissions, password) and delete accounts. You can't delete yourself or remove your own admin role. Deleting a user cascades to their modpacks.
+- Spatie caches permissions in the default cache store (`database`), so there's no Redis.
 
 ## Publish flow (web UI)
 

@@ -32,6 +32,11 @@ new class extends Component
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                         🧱 My Modpacks
                     </x-nav-link>
+                    @can('users.manage')
+                        <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.*')" wire:navigate>
+                            🛡️ Admin
+                        </x-nav-link>
+                    @endcan
                 </div>
             </div>
 
@@ -79,6 +84,11 @@ new class extends Component
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
                 🧱 My Modpacks
             </x-responsive-nav-link>
+            @can('users.manage')
+                <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.*')" wire:navigate>
+                    🛡️ Admin
+                </x-responsive-nav-link>
+            @endcan
         </div>
 
         <div class="pt-4 pb-3 border-t-4 border-black">

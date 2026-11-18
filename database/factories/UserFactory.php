@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Support\Roles;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -31,6 +32,22 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * New users are creators, like accounts that register or that an admin creates.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->assignRole(Roles::Creator));
+    }
+
+    /**
+     * A user with the admin role (on top of creator).
+     */
+    public function admin(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->assignRole(Roles::Admin));
     }
 
     /**

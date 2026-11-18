@@ -3,7 +3,9 @@
 
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <h1 class="mc-title text-3xl text-white mc-shadow-text">My Modpacks</h1>
-        <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green text-lg">➕ New Modpack</a>
+        @can('create', App\Models\Modpack::class)
+            <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green text-lg">➕ New Modpack</a>
+        @endcan
     </div>
 
     @if ($modpacks->isEmpty() && $search === '')
@@ -12,7 +14,9 @@
                 <p class="text-4xl">📦</p>
                 <p class="mc-empty-title">You have no modpacks yet.</p>
                 <p class="mb-4">Create one, drop your files in, and your friends stay in sync.</p>
-                <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green">Make my first modpack</a>
+                @can('create', App\Models\Modpack::class)
+                    <a href="{{ route('modpacks.create') }}" wire:navigate class="mc-btn mc-btn-green">Make my first modpack</a>
+                @endcan
             </div>
         </div>
     @else
@@ -44,8 +48,10 @@
                     </div>
                     <div class="mt-auto grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <a href="{{ route('modpacks.show', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-blue mc-btn-sm">👀 Open</a>
-                        <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green mc-btn-sm">📁 Files</a>
-                        <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⚙️ Edit</a>
+                        @can('update', $modpack)
+                            <a href="{{ route('modpacks.edit', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-green mc-btn-sm">📁 Files</a>
+                            <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⚙️ Edit</a>
+                        @endcan
                     </div>
                 </div>
             @endforeach

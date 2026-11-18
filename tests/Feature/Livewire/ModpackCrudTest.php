@@ -9,7 +9,7 @@ use Livewire\Livewire;
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->pack = Modpack::create([
-        'user_id' => User::factory()->create()->id,
+        'user_id' => $this->user->id,
         'name' => 'Cool Pack', 'slug' => 'cool-pack',
         'loader_type' => 'forge', 'mc_version' => '1.20.1',
     ]);

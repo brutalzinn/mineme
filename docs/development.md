@@ -15,6 +15,7 @@ php artisan serve --host=0.0.0.0 --port=8000    # API and UI (the mod defaults t
 php artisan queue:work --tries=3                # required for wizard and editor publishes
 composer dev                                    # alternative: runs all dev processes
 
+php artisan app:make-admin you@example.com      # give an existing account the admin role (first admin)
 php artisan app:seed-demo-modpack               # creates slug `demo-pack` with one commit
 php artisan mineme:ingest-ftp                   # publish whatever is waiting in the SFTP inboxes
 php artisan app:create-demo-commit update       # next commit: modify plus two adds

@@ -6,7 +6,7 @@ These were decided by the project owner. Don't reopen them unless asked.
 
 - **End goal: host MineMe on a VPS** so the owner's friends can install the mod, sync the modpack, and play together. Prioritize whatever gets there; this is a PoC, so skip polish that doesn't serve it.
 - **Forge and Fabric 1.20.1 share one sync implementation.** `fabric-mod/` adds `forge-mod/src/main/java` as a source dir (excluding the Forge glue) instead of copying code, and uses Mojang mappings so `ModpackSyncEngine`, `SyncProgress` and `ModpackSyncScreen` compile unchanged. Fabric hooks the title screen with a mixin on `Minecraft.setScreen` rather than Fabric API, so players only need Fabric Loader. Its config is `config/mineme.properties` (Fabric has no config system).
-- **No modpack ownership checks for now.** Any logged-in user can edit any pack. This was decided on 2026-11-17, so don't add authorization unless asked.
+- **Roles and ownership (spatie/laravel-permission).** Decided 2026-11-18, replacing the earlier "no ownership checks" call. Users see and manage only their own packs; `modpacks.manage-any` sees and manages all of them; the `admin` role passes every check (`Gate::before`). Public registration stays off, and admins create accounts at `/admin/users`.
 - The current priority is a solid client sync experience: the sync engine, the in-game progress screen, and the restart prompt.
 
 ## Product

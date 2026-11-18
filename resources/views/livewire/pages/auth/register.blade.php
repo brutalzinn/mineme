@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\Roles;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -35,7 +36,10 @@ new #[Layout('layouts.guest')] class extends Component
 
         $validated['password'] = Hash::make($validated['password']);
 
-        event(new Registered($user = User::create($validated)));
+        $user = User::create($validated);
+        $user->assignRole(Roles::Creator);
+
+        event(new Registered($user));
 
         Auth::login($user);
 
