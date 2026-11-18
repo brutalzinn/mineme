@@ -81,6 +81,22 @@ put -r mods config                    # any paths, nested as deep as you like
 
 Within a minute (or immediately with **Publish pending uploads now**) the new version appears in the pack's History. SFTPGo's admin UI is not published; the app talks to its REST API over the Docker network with the `SFTPGO_*` settings in `.env.docker`.
 
+### Live code in Docker (development)
+
+`docker-compose.dev.yml` mounts the working tree into `app` and `queue-worker` and mounts `public/build` into nginx, so edits show up without rebuilding:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --renew-anon-volumes
+```
+
+- PHP and Blade changes apply on the next request.
+- CSS and JS: run `npm run build` on the host.
+- The queue worker is long-running, so after changing job or service code run `docker compose exec app php artisan queue:restart`.
+- `vendor/`, `bootstrap/cache`, `storage/framework` and `storage/logs` stay inside the containers as anonymous volumes. The image keeps its production `vendor/` this way, and the host's dev packages and file ownership don't leak in. After changing `composer.json` or `composer.lock`, the Dockerfile or `docker/`, rerun the command above. `--renew-anon-volumes` refreshes `vendor/`.
+- Laravel inside the container also reads the host `.env`, but `.env.docker` values win because they are real environment variables.
+
+On a VPS, use `docker-compose.yml` alone.
+
 Don't run `php artisan serve` at the same time, because both use port 8000. Seed the demo pack with `docker compose exec app php artisan app:seed-demo-modpack`.
 
 Docker Desktop must have WSL integration enabled for this distro (Settings → Resources → WSL integration).

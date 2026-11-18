@@ -43,7 +43,7 @@ Fabric mod (run from `fabric-mod/`): `./gradlew build` -> `build/libs/mineme-fab
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
-Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
+Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. For development, add `-f docker-compose.yml -f docker-compose.dev.yml` to bind-mount the source so code changes apply without a rebuild (see docs/development.md). Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
 
 ## Architecture
 

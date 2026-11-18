@@ -1,0 +1,29 @@
+# Development overlay: mounts the working tree into the containers so code,
+# Blade and built-asset changes show up without rebuilding the images.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# Rebuild (add --build) only after changing composer.json/lock, the Dockerfile
+# or docker/ config. Run `npm run build` (or `npm run dev`) on the host for CSS/JS.
+x-app-dev-volumes: &app-dev-volumes
+  - ./:/var/www/html
+  # Keep the image's production vendor/ and package cache instead of the host's
+  # (the host has dev packages that are not installed in the image).
+  - /var/www/html/vendor
+  - /var/www/html/bootstrap/cache
+  # Keep runtime files inside the container so they are owned by www-data.
+  - /var/www/html/storage/framework
+  - /var/www/html/storage/logs
+  - storage-app:/var/www/html/storage/app
+
+services:
+  nginx:
+    volumes:
+      - storage-app:/var/www/html/storage/app:ro
+      - ./public/build:/var/www/html/public/build:ro
+
+  app:
+    volumes: *app-dev-volumes
+
+  queue-worker:
+    volumes: *app-dev-volumes
