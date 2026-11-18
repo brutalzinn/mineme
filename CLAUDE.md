@@ -43,6 +43,8 @@ Fabric mod (run from `fabric-mod/`): `./gradlew build` -> `build/libs/mineme-fab
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
+Production deploy: Apache + PHP-FPM on the `contabo` VPS, same layout as the other sites there (`/var/www/html/mineme.robertinho.net/prod`). `make setup` once, then `make deploy` (rsync over SSH). `FORCE_HTTPS=true` in the server `.env`.
+
 Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. For development, add `-f docker-compose.yml -f docker-compose.dev.yml` to bind-mount the source so code changes apply without a rebuild (see docs/development.md). Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
 
 ## Architecture
