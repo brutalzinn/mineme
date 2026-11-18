@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'mod_releases' => [
+        'repository' => env('MINEME_MOD_REPOSITORY', 'brutalzinn/mineme'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

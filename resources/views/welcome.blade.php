@@ -57,14 +57,14 @@
                         <div class="grid gap-6 sm:grid-cols-3">
                             <div class="mc-panel-flat">
                                 <div class="mc-slot w-12 h-12 flex items-center justify-center text-2xl mb-3">1️⃣</div>
-                                <h3 class="mc-title-sm mb-1">Install Forge 1.20.1</h3>
-                                <p class="text-sm text-stone-700">Use the Forge 1.20.1 installer for your launcher.</p>
+                                <h3 class="mc-title-sm mb-1">Install Forge or Fabric</h3>
+                                <p class="text-sm text-stone-700">Use the Forge or Fabric 1.20.1 installer for your launcher.</p>
                             </div>
 
                             <div class="mc-panel-flat">
                                 <div class="mc-slot w-12 h-12 flex items-center justify-center text-2xl mb-3">2️⃣</div>
                                 <h3 class="mc-title-sm mb-1">Drop the jar in mods/</h3>
-                                <p class="text-sm text-stone-700">Put <code class="font-mono">mineme-0.1.0.jar</code> in the game's <code class="font-mono">mods</code> folder.</p>
+                                <p class="text-sm text-stone-700">Put the <a href="#download" class="underline">MineMe jar</a> in the game's <code class="font-mono">mods</code> folder.</p>
                             </div>
 
                             <div class="mc-panel-flat">
@@ -72,6 +72,18 @@
                                 <h3 class="mc-title-sm mb-1">Play</h3>
                                 <p class="text-sm text-stone-700">The pack syncs on launch. A restart prompt appears when files changed.</p>
                             </div>
+                        </div>
+                    </section>
+
+                    {{-- Mod downloads --}}
+                    @php($releases = 'https://github.com/'.config('services.mod_releases.repository').'/releases')
+                    <section id="download" class="mc-panel" aria-labelledby="download-title">
+                        <h2 id="download-title" class="mc-title text-2xl mb-2">Download the mod</h2>
+                        <p class="mb-4 text-stone-700">Pick the jar for your loader (Minecraft 1.20.1) and drop it in your <code class="font-mono">mods</code> folder.</p>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <a href="{{ $releases }}/latest/download/mineme-forge-1.20.1.jar" class="mc-btn mc-btn-green">⬇️ Forge 1.20.1</a>
+                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.20.1.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.20.1</a>
+                            <a href="{{ $releases }}" class="text-sm underline text-stone-700">All releases</a>
                         </div>
                     </section>
 

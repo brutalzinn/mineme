@@ -56,6 +56,10 @@ cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mo
 
 `./gradlew runClient` cannot work here because there is no display and the real client runs on Windows. Verify in game through TLauncher, and check `.minecraft/logs/latest.log` for lines prefixed `[MineMe]`.
 
+## Mod releases
+
+`.github/workflows/mod-release.yml` builds the Forge and Fabric jars and publishes a GitHub release. Trigger it by pushing a tag (`git tag mod-v0.2.0 && git push origin mod-v0.2.0`) or run it by hand from the Actions tab with a version. The tag version overrides `mod_version` in both `gradle.properties`. Assets always have the names `mineme-forge-1.20.1.jar` and `mineme-fabric-1.20.1.jar`, so the landing page (`/#download`) links straight to `releases/latest/download/...`. Set `MINEME_MOD_REPOSITORY` (default `brutalzinn/mineme`) to point those links at another repo. The repo must be public, or anonymous downloads fail.
+
 ## Docker
 
 First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` with the output of `php artisan key:generate --show`. `.env.docker` is gitignored.

@@ -1,0 +1,60 @@
+name: Mod release
+
+# Push a tag like `mod-v0.2.0` to build both client mods and publish a GitHub
+# release. Assets use stable names so the web app can link to
+# releases/latest/download/<name> without knowing the version.
+on:
+  push:
+    tags: ['mod-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Mod version (e.g. 0.2.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [ -n "${{ github.event.inputs.version }}" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#mod-v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build Forge mod
+        working-directory: forge-mod
+        run: ./gradlew test build -Pmod_version=${{ steps.version.outputs.version }}
+
+      - name: Build Fabric mod
+        working-directory: fabric-mod
+        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+
+      - name: Collect jars
+        run: |
+          mkdir dist
+          cp forge-mod/build/libs/mineme-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.20.1.jar
+          cp fabric-mod/build/libs/mineme-fabric-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.20.1.jar
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mod-v${{ steps.version.outputs.version }}
+          name: MineMe mod ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          make_latest: true
+          files: dist/*.jar

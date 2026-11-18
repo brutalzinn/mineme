@@ -91,3 +91,13 @@ it('renders the authenticated shell with the hotbar nav and footer', function ()
         ->assertSee('Forge 1.20.1')
         ->assertSee('My Modpacks');
 });
+
+it('links to the latest Forge and Fabric mod releases on the landing page', function () {
+    config(['services.mod_releases.repository' => 'acme/mineme']);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('id="download"', false)
+        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.20.1.jar', false)
+        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.20.1.jar', false);
+});
