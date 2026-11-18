@@ -88,13 +88,13 @@ class SftpgoClient
     private function token(): string
     {
         return Cache::remember('sftpgo:access-token', now()->addMinutes(45), function (): string {
-            $response = Http::acceptJson()->asJson()->timeout(10)->post($this->url('/api/v2/token'), [
-                'username' => config('ftp.username'),
-                'password' => config('ftp.password'),
-            ]);
+            // SFTPGo issues admin tokens on GET with HTTP basic auth.
+            $response = Http::acceptJson()->timeout(10)
+                ->withBasicAuth((string) config('ftp.username'), (string) config('ftp.password'))
+                ->get($this->url('/api/v2/token'));
 
             if ($response->failed() || blank($response->json('access_token'))) {
-                throw new RuntimeException('SFTPGo login failed: '.$response->body());
+                throw new RuntimeException('SFTPGo login failed (HTTP '.$response->status().'): '.$response->body());
             }
 
             return (string) $response->json('access_token');

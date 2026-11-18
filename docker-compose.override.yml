@@ -1,7 +1,11 @@
 # Development overlay: mounts the working tree into the containers so code,
 # Blade and built-asset changes show up without rebuilding the images.
+# Docker Compose loads this file automatically, so a plain
 #
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#   docker compose up -d
+#
+# syncs host files. For an image-only run (no bind mounts), use
+# `docker compose -f docker-compose.yml up -d --build`.
 #
 # Rebuild (add --build) only after changing composer.json/lock, the Dockerfile
 # or docker/ config. Run `npm run build` (or `npm run dev`) on the host for CSS/JS.
@@ -26,4 +30,9 @@ services:
     volumes: *app-dev-volumes
 
   queue-worker:
+    # queue:listen boots the framework per job, so code edits apply without a restart.
+    command: php artisan queue:listen database --tries=3 --timeout=120
+    volumes: *app-dev-volumes
+
+  scheduler:
     volumes: *app-dev-volumes

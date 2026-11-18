@@ -240,3 +240,14 @@ it('ingests every enabled account from the scheduled command', function () {
     Queue::assertPushed(ProcessModpackCommit::class, 2);
     expect($disabled->fresh()->last_ingested_at)->toBeNull();
 });
+
+it('requests the admin token with GET and basic auth, as SFTPGo requires', function () {
+    config(['ftp.api_key' => null, 'ftp.username' => 'admin', 'ftp.password' => 'admin-secret']);
+    fakeSftpgo();
+
+    app(FtpAccountService::class)->provision($this->modpack);
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/api/v2/token')
+        && $request->method() === 'GET'
+        && $request->hasHeader('Authorization', 'Basic '.base64_encode('admin:admin-secret')));
+});

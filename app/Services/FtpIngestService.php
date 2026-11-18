@@ -49,7 +49,10 @@ class FtpIngestService
         foreach ($files as $path => $absolutePath) {
             $target = $staging.'/'.$path;
             File::ensureDirectoryExists(dirname($target));
-            File::move($absolutePath, $target);
+            // The inbox is a separate volume in Docker; rename() across
+            // filesystems warns when it cannot keep the SFTP user's ownership.
+            File::copy($absolutePath, $target);
+            File::delete($absolutePath);
             $filesToPut[$path] = $target;
         }
 

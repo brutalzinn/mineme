@@ -2,13 +2,10 @@
 
 namespace App\Livewire;
 
-use App\Models\FtpAccount;
 use App\Models\Modpack;
 use App\Services\FtpAccountService;
-use App\Services\FtpIngestService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -110,102 +107,6 @@ class ModpackSettings extends Component
         if ($this->modpack->cover_image) {
             Storage::disk('public')->delete($this->modpack->cover_image);
         }
-    }
-
-    /**
-     * The modpack's optional SFTP login, if one has been created.
-     */
-    #[Computed]
-    public function ftpAccount(): ?FtpAccount
-    {
-        return $this->modpack->ftpAccount()->first();
-    }
-
-    /**
-     * Whether this server can offer SFTP at all (SFTPGo configured).
-     */
-    #[Computed]
-    public function ftpAvailable(): bool
-    {
-        return app(FtpAccountService::class)->available();
-    }
-
-    public function createFtpAccount(): void
-    {
-        try {
-            $result = app(FtpAccountService::class)->provision($this->modpack);
-        } catch (RuntimeException $e) {
-            $this->addError('ftp', $e->getMessage());
-
-            return;
-        }
-
-        unset($this->ftpAccount);
-
-        session()->flash('ftp_password', $result['password']);
-        session()->flash('status', 'SFTP login ready. Upload into the inbox and MineMe publishes it within a minute.');
-    }
-
-    public function rotateFtpPassword(): void
-    {
-        $account = $this->ftpAccount;
-
-        if (! $account) {
-            $this->addError('ftp', 'Create an SFTP login first.');
-
-            return;
-        }
-
-        try {
-            $password = app(FtpAccountService::class)->rotate($account);
-        } catch (RuntimeException $e) {
-            $this->addError('ftp', $e->getMessage());
-
-            return;
-        }
-
-        session()->flash('ftp_password', $password);
-        session()->flash('status', 'Password rotated. Update your SFTP client.');
-    }
-
-    public function revokeFtpAccount(): void
-    {
-        $account = $this->ftpAccount;
-
-        if (! $account) {
-            return;
-        }
-
-        try {
-            app(FtpAccountService::class)->revoke($account);
-        } catch (RuntimeException $e) {
-            $this->addError('ftp', $e->getMessage());
-
-            return;
-        }
-
-        unset($this->ftpAccount);
-
-        session()->flash('status', 'SFTP access revoked. Files already uploaded can still be published.');
-    }
-
-    public function publishFtpUploads(): void
-    {
-        $account = $this->ftpAccount;
-
-        if (! $account) {
-            $this->addError('ftp', 'Create an SFTP login first.');
-
-            return;
-        }
-
-        $job = app(FtpIngestService::class)->ingest($account);
-
-        unset($this->ftpAccount);
-
-        session()->flash('status', $job
-            ? 'Your SFTP uploads are being published as a new version.'
-            : 'No new files in the SFTP inbox.');
     }
 
     public function render()

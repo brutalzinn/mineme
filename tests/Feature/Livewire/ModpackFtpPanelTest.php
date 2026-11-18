@@ -1,6 +1,8 @@
 <?php
 
 use App\Jobs\ProcessModpackCommit;
+use App\Livewire\CommitEditor;
+use App\Livewire\ModpackFtpPanel;
 use App\Livewire\ModpackSettings;
 use App\Models\FtpAccount;
 use App\Models\Modpack;
@@ -48,48 +50,44 @@ afterEach(function () {
     File::deleteDirectory($this->inboxRoot);
 });
 
-it('shows an SFTP invitation before an account exists', function () {
+it('creates the SFTP login automatically and shows its credentials', function () {
     Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
-        ->assertSee('SFTP uploads')
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack])
+        ->assertHasNoErrors()
         ->assertSee('files.mineme.test')
         ->assertSee('2022')
-        ->assertSee('Create SFTP login')
-        ->assertDontSee('Publish pending uploads now');
+        ->assertSee('ftp-pack')
+        ->assertSee($this->pack->fresh()->ftpAccount->password)
+        ->assertSee('Publish pending uploads now');
+
+    expect(FtpAccount::count())->toBe(1);
 });
 
-it('creates an SFTP account and shows the password once', function () {
-    Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
-        ->call('createFtpAccount')
-        ->assertHasNoErrors()
-        ->assertSee('Your new SFTP password')
-        ->assertSee('ftp-pack');
-
-    expect($this->pack->fresh()->ftpAccount)->not->toBeNull();
-});
-
-it('rotates and revokes the SFTP login', function () {
-    $service = app(FtpAccountService::class);
-    $service->provision($this->pack);
+it('does not replace an existing login when the panel is shown again', function () {
+    app(FtpAccountService::class)->provision($this->pack);
     $original = $this->pack->fresh()->ftpAccount->password;
 
     Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack]);
+
+    expect($this->pack->fresh()->ftpAccount->password)->toBe($original);
+});
+
+it('revokes the password by generating a new one', function () {
+    app(FtpAccountService::class)->provision($this->pack);
+    $original = $this->pack->fresh()->ftpAccount->password;
+
+    $component = Livewire::actingAs($this->user)
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack])
         ->call('rotateFtpPassword')
         ->assertHasNoErrors();
 
-    expect($this->pack->fresh()->ftpAccount->password)->not->toBe($original);
-
-    Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
-        ->call('revokeFtpAccount')
-        ->assertSee('Create SFTP login');
-
-    expect(FtpAccount::count())->toBe(0);
+    $new = $this->pack->fresh()->ftpAccount->password;
+    expect($new)->not->toBe($original);
+    $component->assertSee($new)->assertDontSee($original);
 });
 
-it('publishes pending uploads from the settings page', function () {
+it('publishes pending uploads from the panel', function () {
     Queue::fake();
 
     FtpAccount::create([
@@ -102,10 +100,11 @@ it('publishes pending uploads from the settings page', function () {
     File::put($this->inboxRoot.'/ftp-pack/mods.jar', 'bytes');
 
     Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack])
         ->assertSee('Publish pending uploads now')
         ->call('publishFtpUploads')
-        ->assertSee('being published as a new version');
+        ->assertSee('being published as a new version')
+        ->assertDispatched('ftp-publish-queued');
 
     Queue::assertPushed(ProcessModpackCommit::class, 1);
 });
@@ -114,9 +113,10 @@ it('warns that SFTP is unavailable when it is not configured', function () {
     config(['ftp.enabled' => false]);
 
     Livewire::actingAs($this->user)
-        ->test(ModpackSettings::class, ['slug' => 'ftp-pack'])
-        ->assertSee('SFTP is not configured on this server')
-        ->assertDontSee('Create SFTP login');
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack])
+        ->assertSee('SFTP is not configured on this server');
+
+    expect(FtpAccount::count())->toBe(0);
 });
 
 it('revokes the SFTP login when the modpack is deleted', function () {
@@ -132,4 +132,16 @@ it('revokes the SFTP login when the modpack is deleted', function () {
 
     Http::assertSent(fn ($request) => $request->method() === 'DELETE'
         && str_ends_with($request->url(), '/api/v2/users/ftp-pack'));
+});
+
+it('shows the SFTP panel inside the file editor', function () {
+    Livewire::actingAs($this->user)
+        ->test(CommitEditor::class, ['slug' => 'ftp-pack'])
+        ->assertSeeLivewire(ModpackFtpPanel::class);
+});
+
+it('refuses the SFTP panel to other users', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(ModpackFtpPanel::class, ['modpack' => $this->pack])
+        ->assertForbidden();
 });

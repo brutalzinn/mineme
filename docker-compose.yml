@@ -70,8 +70,21 @@ services:
 
   # SFTP-only endpoint: one virtual user per modpack, backed by the Laravel app
   # through the REST API. Plain FTP and FTPS stay disabled.
+  # One-shot: a fresh named volume is owned by root, but SFTPGo (uid 1000) must
+  # create each login's home folder in it and the app (www-data) must move
+  # uploads out of it. Sticky + world-writable lets both do their part.
+  sftp-inbox-init:
+    image: busybox:1.36
+    command: ["sh", "-c", "mkdir -p /srv/ftp/.tmp && chmod 1777 /srv/ftp /srv/ftp/.tmp"]
+    volumes:
+      - sftp-inbox:/srv/ftp
+    restart: "no"
+
   sftpgo:
     image: drakkan/sftpgo:v2.6
+    depends_on:
+      sftp-inbox-init:
+        condition: service_completed_successfully
     environment:
       # First boot creates this admin; the app uses it to manage virtual users.
       SFTPGO_DATA_PROVIDER__CREATE_DEFAULT_ADMIN: "1"

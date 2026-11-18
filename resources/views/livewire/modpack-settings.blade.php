@@ -53,84 +53,12 @@
             <button type="submit" class="mc-btn mc-btn-green w-full text-lg" wire:loading.attr="disabled">💾 Save</button>
         </form>
 
-        <div class="mc-panel" data-testid="ftp-panel">
+        <div class="mc-panel" data-testid="ftp-moved">
             <h2 class="mc-title text-xl mb-2">📡 SFTP uploads</h2>
-            <p class="mc-hint mb-4">
-                Large packs are easier to push over SFTP than through a browser. Upload into this modpack's
-                inbox and MineMe publishes everything as one version within a minute.
+            <p class="mc-hint">
+                SFTP access now lives in the
+                <a href="{{ route('modpacks.edit', $modpack->slug) }}" class="mc-link">file editor →</a>
             </p>
-
-            <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 text-sm">
-                <div class="mc-panel-flat">
-                    <dt class="text-stone-500 font-bold">Host</dt>
-                    <dd class="font-mono break-all">{{ config('ftp.host') }}</dd>
-                </div>
-                <div class="mc-panel-flat">
-                    <dt class="text-stone-500 font-bold">Port</dt>
-                    <dd class="font-mono">{{ config('ftp.port') }}</dd>
-                </div>
-            </dl>
-
-            @unless ($this->ftpAvailable)
-                <div class="mc-alert mc-alert-warning" data-testid="ftp-unavailable">
-                    <span aria-hidden="true">⚠️</span>
-                    <span>SFTP is not configured on this server. Ask the admin to enable it.</span>
-                </div>
-            @else
-                @if (session('ftp_password'))
-                    <div class="mc-alert mc-alert-success mb-4" data-testid="ftp-password">
-                        <span aria-hidden="true">🔑</span>
-                        <span>
-                            <strong>Your new SFTP password</strong>
-                            <span class="block font-mono text-base break-all">{{ session('ftp_password') }}</span>
-                            <span class="block text-sm">Copy it now — it is only shown once. Use "Rotate password" if you lose it.</span>
-                        </span>
-                    </div>
-                @endif
-
-                @if ($this->ftpAccount)
-                    <div class="mc-panel-flat mb-4 space-y-2" data-testid="ftp-account">
-                        <p class="text-sm">
-                            <span class="text-stone-500 font-bold">Username</span>
-                            <span class="font-mono break-all">{{ $this->ftpAccount->username }}</span>
-                        </p>
-                        <p class="text-sm">
-                            <span class="text-stone-500 font-bold">Last upload</span>
-                            <span>{{ $this->ftpAccount->last_ingested_at?->diffForHumans() ?? 'nothing yet' }}</span>
-                        </p>
-                        @if ($this->ftpAccount->last_error)
-                            <div class="mc-alert mc-alert-error text-sm">
-                                <span aria-hidden="true">⛔</span>
-                                <span>{{ $this->ftpAccount->last_error }}</span>
-                            </div>
-                        @endif
-                    </div>
-
-                    <div class="flex flex-wrap gap-3">
-                        <button type="button" wire:click="publishFtpUploads" wire:loading.attr="disabled" wire:target="publishFtpUploads"
-                            class="mc-btn mc-btn-green" data-testid="ftp-publish">
-                            <span wire:loading.remove wire:target="publishFtpUploads">🚀 Publish pending uploads now</span>
-                            <span wire:loading wire:target="publishFtpUploads">Publishing&hellip;</span>
-                        </button>
-                        <button type="button" wire:click="rotateFtpPassword" wire:confirm="Rotate the SFTP password? The old one stops working immediately." wire:loading.attr="disabled"
-                            class="mc-btn mc-btn-stone" data-testid="ftp-rotate">
-                            🔑 Rotate password
-                        </button>
-                        <button type="button" wire:click="revokeFtpAccount" wire:confirm="Revoke SFTP access? The login stops working immediately." wire:loading.attr="disabled"
-                            class="mc-btn mc-btn-red" data-testid="ftp-revoke">
-                            🗑️ Revoke access
-                        </button>
-                    </div>
-                @else
-                    <button type="button" wire:click="createFtpAccount" wire:loading.attr="disabled" wire:target="createFtpAccount"
-                        class="mc-btn mc-btn-green" data-testid="ftp-create">
-                        <span wire:loading.remove wire:target="createFtpAccount">📡 Create SFTP login</span>
-                        <span wire:loading wire:target="createFtpAccount">Creating&hellip;</span>
-                    </button>
-                @endif
-
-                <x-input-error :messages="$errors->get('ftp')" class="mt-3" />
-            @endunless
         </div>
 
         <div class="mc-panel mc-panel-danger" data-testid="danger-zone">

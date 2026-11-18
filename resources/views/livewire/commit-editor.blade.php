@@ -153,6 +153,17 @@
                 </section>
             </div>
 
+            {{-- SFTP: alternative way to change the pack's files --}}
+            <div class="mc-panel mt-6" x-data="{ open: false }" data-testid="ftp-section">
+                <button type="button" x-on:click="open = !open" class="mc-title text-lg w-full text-left flex justify-between" data-testid="ftp-toggle">
+                    <span>📡 Upload via SFTP (large files)</span>
+                    <span x-text="open ? '▲' : '▼'"></span>
+                </button>
+                <div x-show="open" x-cloak class="mt-4">
+                    <livewire:modpack-ftp-panel :modpack="$modpack" />
+                </div>
+            </div>
+
             {{-- Pending changes + publish --}}
             <div class="mc-panel mt-6">
                 <p class="text-sm mb-3" data-testid="pending-changes-summary">

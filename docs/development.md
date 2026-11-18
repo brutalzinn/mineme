@@ -70,14 +70,14 @@ First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` w
 - the PHP app, which runs migrations on startup
 - a `queue-worker` using the database driver
 - a `scheduler`, which runs `mineme:ingest-ftp` every minute
-- `sftpgo`, the SFTP endpoint on **`:2022`** (SFTP only)
+- `sftpgo`, the SFTP endpoint on **`:2022`** (SFTP only), after the one-shot `sftp-inbox-init` makes the shared inbox volume writable for SFTPGo and the app
 - MySQL 8
 
 Settings come from `.env.docker`. The `storage-app` named volume holds `storage/app` and is shared by the app, the worker, the scheduler, and nginx. The app stages uploads there, the worker ingests them, and nginx serves the blobs. The `sftp-inbox` volume is mounted at `/srv/ftp` in SFTPGo and at `storage/app/mineme-ftp-inbox` everywhere else; `sftpgo-data` holds SFTPGo's own database. Data survives rebuilds. `docker compose down -v` wipes it.
 
 ### SFTP smoke test
 
-Open a pack's settings page (`/modpacks/{slug}/settings`), create the SFTP login, and copy the password shown once. Then, from the host:
+Open a pack's file editor (`/modpacks/{slug}/edit`), expand **Upload via SFTP** (the login is created automatically the first time), and copy the password. Then, from the host:
 
 ```sh
 sftp -P 2022 ftp-pack@localhost      # username = the modpack slug
@@ -88,15 +88,18 @@ Within a minute (or immediately with **Publish pending uploads now**) the new ve
 
 ### Live code in Docker (development)
 
-`docker-compose.dev.yml` mounts the working tree into `app` and `queue-worker` and mounts `public/build` into nginx, so edits show up without rebuilding:
+`docker-compose.override.yml` is loaded automatically by `docker compose`. It mounts the working tree into `app`, `queue-worker` and `scheduler` and mounts `public/build` into nginx, so edits show up without rebuilding:
 
 ```sh
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build --renew-anon-volumes
+docker compose up -d --build --renew-anon-volumes   # first time, or after dependency/Dockerfile changes
+docker compose up -d                                # day to day
 ```
+
+To run the images alone, without the source mounted, use `docker compose -f docker-compose.yml up -d --build`.
 
 - PHP and Blade changes apply on the next request.
 - CSS and JS: run `npm run build` on the host.
-- The queue worker is long-running, so after changing job or service code run `docker compose exec app php artisan queue:restart`.
+- The queue worker runs `queue:listen` in development, so job and service changes apply to the next job without a restart.
 - `vendor/`, `bootstrap/cache`, `storage/framework` and `storage/logs` stay inside the containers as anonymous volumes. The image keeps its production `vendor/` this way, and the host's dev packages and file ownership don't leak in. After changing `composer.json` or `composer.lock`, the Dockerfile or `docker/`, rerun the command above. `--renew-anon-volumes` refreshes `vendor/`.
 - Laravel inside the container also reads the host `.env`, but `.env.docker` values win because they are real environment variables.
 
