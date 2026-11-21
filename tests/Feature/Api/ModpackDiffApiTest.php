@@ -88,3 +88,20 @@ it('returns 404 for an unknown modpack slug', function () {
 
     $response->assertStatus(404);
 });
+
+it('returns an empty manifest for a modpack without commits', function () {
+    $modpack = Modpack::create([
+        'user_id' => User::factory()->create()->id,
+        'name' => 'Empty Pack',
+        'slug' => 'empty-pack',
+        'loader_type' => 'forge',
+        'mc_version' => '1.20.1',
+    ]);
+
+    $this->getJson("/api/modpacks/{$modpack->slug}/diff")
+        ->assertOk()
+        ->assertJsonPath('to_commit', null)
+        ->assertJsonCount(0, 'add')
+        ->assertJsonCount(0, 'modify')
+        ->assertJsonCount(0, 'delete');
+});
