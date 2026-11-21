@@ -28,7 +28,7 @@ needed or supported by this mod.
 The build produces:
 
 ```
-forge-mod/build/libs/mineme-0.1.0.jar
+minecraft/forge-mod/build/libs/mineme-0.1.0.jar
 ```
 
 Copy that jar into your real Windows `.minecraft/mods` folder. On this machine
@@ -46,7 +46,7 @@ first - don't assume the username is always `rober`.
 Example copy command (run from WSL):
 
 ```bash
-cp forge-mod/build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/"
+cp minecraft/forge-mod/build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/"
 ```
 
 Launch Minecraft through TLauncher using the Forge 1.20.1 / 47.4.28 profile.
@@ -199,7 +199,7 @@ Delete that file to force a full resync from scratch (equivalent to omitting
 ## Building from source
 
 ```bash
-cd forge-mod
+cd minecraft/forge-mod
 ./gradlew build
 ```
 

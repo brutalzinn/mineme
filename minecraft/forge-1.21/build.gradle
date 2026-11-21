@@ -1,0 +1,51 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = "${mod_id}-forge-1.21"
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Forge target for MC 1.21.x: the sync core comes from ../mod-core and the
+// 1.20.2+ progress screen from ../gui-1.20.2 (shared with fabric-1.21 and
+// neoforge-1.21). Only the Forge loader glue lives here.
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir '../mod-core/src/main/java'
+            srcDir '../gui-1.20.2/src/main/java'
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+            forge_version: forge_version, forge_version_range: forge_version_range,
+            loader_version_range: loader_version_range,
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
+            mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}

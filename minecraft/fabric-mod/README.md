@@ -19,7 +19,7 @@ Only the glue in `com.mineme.sync.fabric` is Fabric-specific:
 ## Build and install
 
 ```bash
-cd fabric-mod
+cd minecraft/fabric-mod
 ./gradlew build
 cp build/libs/mineme-fabric-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/"
 ```

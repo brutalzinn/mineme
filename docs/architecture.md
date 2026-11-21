@@ -56,12 +56,24 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 
 Tests run with `QUEUE_CONNECTION=sync`, so the job runs inline.
 
-## Client mods (`minecraft/mod-core/`, `minecraft/forge-mod/`, `minecraft/fabric-mod/`)
+## Client mods (`minecraft/`)
+
+All mod code lives under `minecraft/`, one Gradle project per (loader, MC range), each building its own jar:
+
+| Folder | Loader / MC | Java | Jar |
+|---|---|---|---|
+| `forge-mod/` | Forge 1.20.1 | 17 | `mineme-0.1.0.jar` |
+| `fabric-mod/` | Fabric 1.20.1 | 17 | `mineme-fabric-0.1.0.jar` |
+| `fabric-1.21/` | Fabric 1.21.x | 21 | `mineme-fabric-1.21-0.1.0.jar` |
+| `neoforge-1.21/` | NeoForge 1.21.x | 21 | `mineme-neoforge-1.21-0.1.0.jar` |
+| `forge-1.21/` | Forge 1.21.x (work in progress, not yet building) | 21 | `mineme-forge-1.21-0.1.0.jar` |
+
+Shared source folders (no build of their own): `mod-core/` (sync engine) and `gui-1.20.2/` (the 1.20.2+ `ModpackSyncScreen`, used by every 1.21 target). The 1.21 projects need Gradle itself to run on Java 21.
 
 - **`minecraft/mod-core/`** holds `com.mineme.sync.core`: `ModpackSyncEngine`, `ModpackManifest`, `PackState`, `SyncProgress`, `SyncScreenModel`, `RestartManager`, and `UnknownCommitException`, plus their JUnit tests. It is a plain source folder (no Gradle build of its own): every loader project adds it with `srcDir '../mod-core/src/main/java'`, and `minecraft/forge-mod` runs its tests. It **must not import Forge or Minecraft classes** (slf4j and Gson are the only exceptions) and **must compile for Java 8**, because the same sources ship to MC 1.12.2 through latest. `minecraft/forge-mod`'s `./gradlew check` runs `compileCoreJava8` to enforce that.
   - `SyncScreenModel` turns a `SyncProgress` snapshot into draw operations (rectangles, text) and a button state. Each Minecraft version only needs a small renderer that maps those onto its GUI API.
   - The engine downloads in parallel (4 threads), verifies each file's SHA1, deletes removed files, and saves the current commit to `config/mineme/pack-state.json`.
   - `resolveSafe()` resolves every relative path under the game directory and rejects path traversal.
   - Sync is offline-first: any network failure is logged and startup continues.
-- **`com.mineme.sync`** (`MineMeMod`, `Config`) is the Forge glue: `FMLCommonSetupEvent` and `ForgeConfigSpec` (`apiBaseUrl`, `modpackSlug`).
+- **`com.mineme.sync`** (`MineMeMod`, `Config`) is the Forge/NeoForge glue (NeoForge uses `ModConfigSpec`; Fabric uses `com.mineme.sync.fabric`): `FMLCommonSetupEvent` and `ForgeConfigSpec` (`apiBaseUrl`, `modpackSlug`).
 - **`com.mineme.sync.client`** is client-only. `ClientEvents` swaps the title screen for `ModpackSyncScreen` once per session. That screen is the 1.20+ (`GuiGraphics`) renderer of `SyncScreenModel`: overall and per-file progress bars, a scrolling file list, and a summary with Restart/Continue buttons.
