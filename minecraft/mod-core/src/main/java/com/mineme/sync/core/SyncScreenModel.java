@@ -77,6 +77,21 @@ public final class SyncScreenModel {
     private SyncScreenModel() {
     }
 
+    /**
+     * System property that turns the sync screen off (sync still runs). Used by
+     * automated game runs, where a screen waiting for a click would stall the client.
+     */
+    public static final String DISABLE_SCREEN_PROPERTY = "mineme.disableSyncScreen";
+
+    /** Whether the first title screen should be swapped for the sync screen. */
+    public static boolean shouldShowSyncScreen(SyncProgress.Phase phase) {
+        if (Boolean.getBoolean(DISABLE_SCREEN_PROPERTY)) {
+            return false;
+        }
+        // Sync already finished (or failed) with nothing worth showing.
+        return phase != SyncProgress.Phase.UP_TO_DATE && phase != SyncProgress.Phase.FAILED;
+    }
+
     /** Which buttons the screen should show for this snapshot. */
     public static Buttons buttonsFor(SyncProgress.Snapshot snapshot) {
         switch (snapshot.phase()) {

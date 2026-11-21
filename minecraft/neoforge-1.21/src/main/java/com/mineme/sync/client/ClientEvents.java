@@ -2,6 +2,7 @@ package com.mineme.sync.client;
 
 import com.mineme.sync.MineMeMod;
 import com.mineme.sync.core.SyncProgress;
+import com.mineme.sync.core.SyncScreenModel;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -25,7 +26,7 @@ public final class ClientEvents {
         intercepted = true;
 
         SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (phase == SyncProgress.Phase.UP_TO_DATE || phase == SyncProgress.Phase.FAILED) {
+        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
             return;
         }
         event.setNewScreen(new ModpackSyncScreen(titleScreen));

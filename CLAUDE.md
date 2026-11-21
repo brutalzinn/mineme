@@ -57,6 +57,8 @@ NeoForge 1.20.6 (`minecraft/neoforge-1.20/`): `JAVA_HOME=<jdk 21> ./gradlew buil
 
 NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 
+Automated game runs: `.github/workflows/mod-runtime-test.yml` (see docs/development.md). `-Dmineme.disableSyncScreen=true` skips the sync screen (`SyncScreenModel.shouldShowSyncScreen`, used by every loader's title-screen hook).
+
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
 Production deploy: Apache + PHP-FPM on the `contabo` VPS, same layout as the other sites there (`/var/www/html/mineme.robertinho.net/prod`). `make setup` once, then `make deploy` (rsync over SSH). `FORCE_HTTPS=true` in the server `.env`.

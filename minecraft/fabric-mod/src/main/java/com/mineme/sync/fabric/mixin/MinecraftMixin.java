@@ -2,6 +2,7 @@ package com.mineme.sync.fabric.mixin;
 
 import com.mineme.sync.client.ModpackSyncScreen;
 import com.mineme.sync.core.SyncProgress;
+import com.mineme.sync.core.SyncScreenModel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -28,7 +29,7 @@ public abstract class MinecraftMixin {
         }
         mineme$intercepted = true;
         SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (phase == SyncProgress.Phase.UP_TO_DATE || phase == SyncProgress.Phase.FAILED) {
+        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
             return screen;
         }
         return new ModpackSyncScreen(screen);

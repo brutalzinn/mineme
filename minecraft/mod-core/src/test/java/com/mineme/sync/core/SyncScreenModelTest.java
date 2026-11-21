@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SyncScreenModelTest {
@@ -108,6 +109,24 @@ class SyncScreenModelTest {
         assertEquals("512 B", SyncScreenModel.formatBytes(512));
         assertEquals("1.5 KB", SyncScreenModel.formatBytes(1536));
         assertEquals("2.0 MB", SyncScreenModel.formatBytes(2L * 1024 * 1024));
+    }
+
+    @Test
+    void syncScreenIsShownOnlyWhileSyncIsStillWorthWatching() {
+        assertTrue(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.CHECKING));
+        assertTrue(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.CHANGES_APPLIED));
+        assertFalse(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.UP_TO_DATE));
+        assertFalse(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.FAILED));
+    }
+
+    @Test
+    void syncScreenCanBeDisabledForAutomatedGameRuns() {
+        System.setProperty(SyncScreenModel.DISABLE_SCREEN_PROPERTY, "true");
+        try {
+            assertFalse(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.CHECKING));
+        } finally {
+            System.clearProperty(SyncScreenModel.DISABLE_SCREEN_PROPERTY);
+        }
     }
 
     private static List<String> texts(List<SyncScreenModel.DrawOp> ops) {

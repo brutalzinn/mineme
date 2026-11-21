@@ -2,6 +2,7 @@ package com.mineme.sync.client;
 
 import com.mineme.sync.MineMeMod;
 import com.mineme.sync.core.SyncProgress;
+import com.mineme.sync.core.SyncScreenModel;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenOpenEvent;
@@ -38,7 +39,7 @@ public final class ClientEvents {
         intercepted = true;
 
         SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (phase == SyncProgress.Phase.UP_TO_DATE || phase == SyncProgress.Phase.FAILED) {
+        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
             // Sync already finished (or failed) with nothing worth showing - let the
             // real title screen open immediately rather than flashing our overlay.
             return;

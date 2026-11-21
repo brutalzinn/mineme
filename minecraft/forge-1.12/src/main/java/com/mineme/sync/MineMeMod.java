@@ -3,6 +3,7 @@ package com.mineme.sync;
 import com.mineme.sync.client.ModpackSyncScreen;
 import com.mineme.sync.core.ModpackSyncEngine;
 import com.mineme.sync.core.SyncProgress;
+import com.mineme.sync.core.SyncScreenModel;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -76,7 +77,7 @@ public class MineMeMod {
         intercepted = true;
 
         SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (phase == SyncProgress.Phase.UP_TO_DATE || phase == SyncProgress.Phase.FAILED) {
+        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
             return;
         }
         event.setGui(new ModpackSyncScreen(event.getGui()));
