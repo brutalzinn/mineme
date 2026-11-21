@@ -57,7 +57,7 @@ NeoForge 1.20.6 (`minecraft/neoforge-1.20/`): `JAVA_HOME=<jdk 21> ./gradlew buil
 
 NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 
-Automated game runs: `.github/workflows/mod-runtime-test.yml` (see docs/development.md). `-Dmineme.disableSyncScreen=true` skips the sync screen (`SyncScreenModel.shouldShowSyncScreen`, used by every loader's title-screen hook).
+Automated game runs: `.github/workflows/mod-runtime-test.yml` (see docs/development.md). System properties override the loader config and are used by CI: `-Dmineme.apiBaseUrl`, `-Dmineme.modpackSlug` (`core.SyncSettings`) and `-Dmineme.disableSyncScreen=true`. Every loader's title-screen hook only checks `instanceof` and asks `core.FirstTitleScreen.INSTANCE.claim(phase)` (once-per-session latch). The list of release targets (project, asset name, MC, loader, Java) is `minecraft/targets.json`, read by both mod workflows; add a new target there and to the download list in `welcome.blade.php` (ThemeTest cross-checks them).
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 

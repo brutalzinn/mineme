@@ -1,8 +1,8 @@
 name: Mod release
 
-# Push a tag like `mod-v0.2.0` to build both client mods and publish a GitHub
-# release. Assets use stable names so the web app can link to
-# releases/latest/download/<name> without knowing the version.
+# Push a tag like `mod-v0.2.0` to build every client mod target and publish a
+# GitHub release. Targets come from minecraft/targets.json; assets use stable
+# names so the web app can link to releases/latest/download/<asset>.
 on:
   push:
     tags: ['mod-v*']
@@ -16,110 +16,75 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  targets:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+      version: ${{ steps.read.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Resolve version
-        id: version
+      - id: read
         run: |
+          echo "matrix=$(jq -c . minecraft/targets.json)" >> "$GITHUB_OUTPUT"
           if [ -n "${{ github.event.inputs.version }}" ]; then
             echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
           else
             echo "version=${GITHUB_REF_NAME#mod-v}" >> "$GITHUB_OUTPUT"
           fi
 
+  build:
+    needs: targets
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    name: build ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gradle runs on 21 for every target; the jar's own level comes from
+      # each build's `release`/toolchain setting.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            17
+            21
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Test and build Forge mod
+      - name: Test shared core
+        if: matrix.project == 'forge-mod'
         working-directory: minecraft/forge-mod
-        run: ./gradlew test build -Pmod_version=${{ steps.version.outputs.version }}
+        run: ./gradlew check
 
-      - name: Build Fabric mod
-        working-directory: minecraft/fabric-mod
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+      - name: Build
+        working-directory: minecraft/${{ matrix.project }}
+        run: ./gradlew build -Pmod_version=${{ needs.targets.outputs.version }}
 
-      - name: Build Forge 1.12.2 mod
-        working-directory: minecraft/forge-1.12
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Forge 1.16 mod
-        working-directory: minecraft/forge-1.16
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Forge 1.18 mod
-        working-directory: minecraft/forge-1.18
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Forge 1.19 mod
-        working-directory: minecraft/forge-1.19
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Fabric 1.16 mod
-        working-directory: minecraft/fabric-1.16
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Fabric 1.17 mod
-        working-directory: minecraft/fabric-1.17
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Fabric 1.18 mod
-        working-directory: minecraft/fabric-1.18
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Fabric 1.19 mod
-        working-directory: minecraft/fabric-1.19
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Build Fabric 1.21 mod
-        working-directory: minecraft/fabric-1.21
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build NeoForge 1.20.6 mod
-        working-directory: minecraft/neoforge-1.20
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build NeoForge 1.21 mod
-        working-directory: minecraft/neoforge-1.21
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Build Forge 1.21 mod
-        working-directory: minecraft/forge-1.21
-        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
-
-      - name: Collect jars
+      - name: Rename jar to its release asset name
         run: |
           mkdir dist
-          cp minecraft/forge-mod/build/libs/mineme-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.20.1.jar
-          cp minecraft/fabric-mod/build/libs/mineme-fabric-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.20.1.jar
-          cp minecraft/fabric-1.21/build/libs/mineme-fabric-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.21.jar
-          cp minecraft/fabric-1.16/build/libs/mineme-fabric-1.16-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.16.jar
-          cp minecraft/fabric-1.17/build/libs/mineme-fabric-1.17-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.17.jar
-          cp minecraft/fabric-1.18/build/libs/mineme-fabric-1.18-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.18.jar
-          cp minecraft/fabric-1.19/build/libs/mineme-fabric-1.19-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.19.jar
-          cp minecraft/neoforge-1.20/build/libs/mineme-neoforge-1.20-${{ steps.version.outputs.version }}.jar dist/mineme-neoforge-1.20.jar
-          cp minecraft/neoforge-1.21/build/libs/mineme-neoforge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-neoforge-1.21.jar
-          cp minecraft/forge-1.21/build/libs/mineme-forge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.21.jar
-          cp minecraft/forge-1.12/build/libs/mineme-forge-1.12-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.12.jar
-          cp minecraft/forge-1.16/build/libs/mineme-forge-1.16-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.16.jar
-          cp minecraft/forge-1.18/build/libs/mineme-forge-1.18-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.18.jar
-          cp minecraft/forge-1.19/build/libs/mineme-forge-1.19-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.19.jar
+          cp minecraft/${{ matrix.project }}/build/libs/*-${{ needs.targets.outputs.version }}.jar dist/${{ matrix.asset }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+
+  release:
+    needs: [targets, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: mod-v${{ steps.version.outputs.version }}
-          name: MineMe mod ${{ steps.version.outputs.version }}
+          tag_name: mod-v${{ needs.targets.outputs.version }}
+          name: MineMe mod ${{ needs.targets.outputs.version }}
           generate_release_notes: true
           make_latest: true
           files: dist/*.jar

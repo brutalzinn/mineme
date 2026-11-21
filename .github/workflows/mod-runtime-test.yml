@@ -9,27 +9,23 @@ on:
     paths: ['minecraft/**', '.github/workflows/mod-runtime-test.yml']
 
 jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "matrix=$(jq -c . minecraft/targets.json)" >> "$GITHUB_OUTPUT"
+
   runtime:
+    needs: targets
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { project: forge-1.12, jar: mineme-forge-1.12-0.1.0.jar, mc: 1.12.2, loader: forge, java: 8 }
-          - { project: forge-1.16, jar: mineme-forge-1.16-0.1.0.jar, mc: 1.16.5, loader: forge, java: 8 }
-          - { project: forge-1.18, jar: mineme-forge-1.18-0.1.0.jar, mc: 1.18.2, loader: forge, java: 17 }
-          - { project: forge-1.19, jar: mineme-forge-1.19-0.1.0.jar, mc: 1.19.2, loader: forge, java: 17 }
-          - { project: forge-mod, jar: mineme-0.1.0.jar, mc: 1.20.1, loader: forge, java: 17 }
-          - { project: forge-1.21, jar: mineme-forge-1.21-0.1.0.jar, mc: 1.21.1, loader: forge, java: 21 }
-          - { project: neoforge-1.20, jar: mineme-neoforge-1.20-0.1.0.jar, mc: 1.20.6, loader: neoforge, java: 21 }
-          - { project: neoforge-1.21, jar: mineme-neoforge-1.21-0.1.0.jar, mc: 1.21.1, loader: neoforge, java: 21 }
-          - { project: fabric-1.16, jar: mineme-fabric-1.16-0.1.0.jar, mc: 1.16.5, loader: fabric, java: 8 }
-          - { project: fabric-1.17, jar: mineme-fabric-1.17-0.1.0.jar, mc: 1.17.1, loader: fabric, java: 16 }
-          - { project: fabric-1.18, jar: mineme-fabric-1.18-0.1.0.jar, mc: 1.18.2, loader: fabric, java: 17 }
-          - { project: fabric-1.19, jar: mineme-fabric-1.19-0.1.0.jar, mc: 1.19.2, loader: fabric, java: 17 }
-          - { project: fabric-mod, jar: mineme-fabric-0.1.0.jar, mc: 1.20.1, loader: fabric, java: 17 }
-          - { project: fabric-1.21, jar: mineme-fabric-1.21-0.1.0.jar, mc: 1.21.1, loader: fabric, java: 21 }
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
     name: ${{ matrix.loader }} ${{ matrix.mc }}
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +33,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: vendor-${{ hashFiles('composer.lock') }}
 
       - name: Start backend with demo-pack
         run: |
@@ -48,7 +49,7 @@ jobs:
           php artisan storage:link --no-interaction
           php artisan app:seed-demo-modpack --no-interaction
           php artisan serve --host=127.0.0.1 --port=8000 > /tmp/serve.log 2>&1 &
-          sleep 3
+          for i in $(seq 30); do curl -sf -o /dev/null http://127.0.0.1:8000/up && break; sleep 0.5; done
           curl -sf "http://127.0.0.1:8000/api/modpacks/demo-pack/diff" | head -c 500
 
       - uses: actions/setup-java@v4
@@ -62,14 +63,10 @@ jobs:
         working-directory: minecraft/${{ matrix.project }}
         run: ./gradlew build
 
-      - name: Install mod and point it at the backend
+      - name: Install mod
         run: |
-          mkdir -p run/mods run/config
-          cp minecraft/${{ matrix.project }}/build/libs/${{ matrix.jar }} run/mods/
-          # Every loader's config format; each target only reads its own.
-          printf 'apiBaseUrl = "http://127.0.0.1:8000"\nmodpackSlug = "demo-pack"\n' > run/config/mineme-common.toml
-          printf 'apiBaseUrl=http://127.0.0.1:8000\nmodpackSlug=demo-pack\n' > run/config/mineme.properties
-          printf 'general {\n    S:apiBaseUrl=http://127.0.0.1:8000\n    S:modpackSlug=demo-pack\n}\n' > run/config/mineme.cfg
+          mkdir -p run/mods
+          cp minecraft/${{ matrix.project }}/build/libs/*-0.1.0.jar run/mods/
 
       - name: Run Minecraft client
         uses: headlesshq/mc-runtime-test@5.0.0
@@ -78,8 +75,9 @@ jobs:
           modloader: ${{ matrix.loader }}
           mc-runtime-test: ${{ matrix.loader }}
           java: ${{ matrix.java }}
-          # The sync screen waits for a click after changes; skip it in CI.
-          headlessmc-command: --jvm "-Djava.awt.headless=true -Dmineme.disableSyncScreen=true"
+          # Point every loader at the local backend (overrides its config file)
+          # and skip the sync screen, which waits for a click after changes.
+          headlessmc-command: --jvm "-Djava.awt.headless=true -Dmineme.apiBaseUrl=http://127.0.0.1:8000 -Dmineme.modpackSlug=demo-pack -Dmineme.disableSyncScreen=true"
 
       - name: Check the pack was synced
         run: |

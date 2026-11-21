@@ -92,24 +92,18 @@ it('renders the authenticated shell with the hotbar nav and footer', function ()
         ->assertSee('My Modpacks');
 });
 
-it('links to the latest Forge and Fabric mod releases on the landing page', function () {
+it('links every released mod jar on the landing page', function () {
     config(['services.mod_releases.repository' => 'acme/mineme']);
 
-    $this->get('/')
+    $response = $this->get('/')
         ->assertOk()
-        ->assertSee('id="download"', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.20.1.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.20.1.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.21.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-neoforge-1.21.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.21.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.16.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.18.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.19.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.18.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.19.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.16.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.17.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.12.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-neoforge-1.20.jar', false);
+        ->assertSee('id="download"', false);
+
+    $targets = json_decode(file_get_contents(base_path('minecraft/targets.json')), true);
+    expect($targets)->not->toBeEmpty();
+
+    foreach ($targets as $target) {
+        $response->assertSee('https://github.com/acme/mineme/releases/latest/download/'.$target['asset'], false)
+            ->assertSee($target['label']);
+    }
 });

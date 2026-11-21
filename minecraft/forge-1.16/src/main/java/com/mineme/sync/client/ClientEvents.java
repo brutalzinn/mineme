@@ -2,7 +2,7 @@ package com.mineme.sync.client;
 
 import com.mineme.sync.MineMeMod;
 import com.mineme.sync.core.SyncProgress;
-import com.mineme.sync.core.SyncScreenModel;
+import com.mineme.sync.core.FirstTitleScreen;
 import net.minecraft.client.gui.screen.MainMenuScreen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.GuiOpenEvent;
@@ -14,34 +14,22 @@ import net.minecraftforge.fml.common.Mod;
  * {@link ModpackSyncScreen} instead, so sync progress is shown before the
  * player ever sees the normal title screen.
  *
- * Only ever fires once per game session: a static flag is latched the first
- * time a {@code MainMenuScreen} tries to open, so returning to the title screen
- * later (e.g. after leaving a world) is never intercepted again.
+ * Only the first title screen of the session is ever replaced; that once-only
+ * decision lives in {@link com.mineme.sync.core.FirstTitleScreen}.
  */
 @Mod.EventBusSubscriber(modid = MineMeMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class ClientEvents {
-
-    private static volatile boolean intercepted = false;
 
     private ClientEvents() {
     }
 
     @SubscribeEvent
     public static void onScreenOpening(GuiOpenEvent event) {
-        if (intercepted) {
-            return;
-        }
         if (!(event.getGui() instanceof MainMenuScreen)) {
             return;
         }
-
-        // Only the very first title screen open is ever eligible for interception.
-        intercepted = true;
-
-        SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
-            // Sync already finished (or failed) with nothing worth showing - let the
-            // real title screen open immediately rather than flashing our overlay.
+        if (!FirstTitleScreen.INSTANCE.claim(SyncProgress.INSTANCE.get().phase())) {
+            // Not the first title screen, or sync already done: open the real one.
             return;
         }
 

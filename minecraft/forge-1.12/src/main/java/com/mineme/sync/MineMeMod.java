@@ -3,7 +3,7 @@ package com.mineme.sync;
 import com.mineme.sync.client.ModpackSyncScreen;
 import com.mineme.sync.core.ModpackSyncEngine;
 import com.mineme.sync.core.SyncProgress;
-import com.mineme.sync.core.SyncScreenModel;
+import com.mineme.sync.core.FirstTitleScreen;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraftforge.client.event.GuiOpenEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -38,7 +38,6 @@ public class MineMeMod {
         return t;
     });
 
-    private static volatile boolean intercepted = false;
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
@@ -71,13 +70,11 @@ public class MineMeMod {
     /** Replaces only the very first main menu of the session with the sync screen. */
     @SubscribeEvent
     public void onGuiOpen(GuiOpenEvent event) {
-        if (intercepted || !(event.getGui() instanceof GuiMainMenu)) {
+        if (!(event.getGui() instanceof GuiMainMenu)) {
             return;
         }
-        intercepted = true;
-
-        SyncProgress.Phase phase = SyncProgress.INSTANCE.get().phase();
-        if (!SyncScreenModel.shouldShowSyncScreen(phase)) {
+        if (!FirstTitleScreen.INSTANCE.claim(SyncProgress.INSTANCE.get().phase())) {
+            // Not the first title screen, or sync already done: open the real one.
             return;
         }
         event.setGui(new ModpackSyncScreen(event.getGui()));

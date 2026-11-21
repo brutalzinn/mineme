@@ -81,20 +81,25 @@
                         <h2 id="download-title" class="mc-title text-2xl mb-2">Download the mod</h2>
                         <p class="mb-4 text-stone-700">Pick the jar for your loader and Minecraft version and drop it in your <code class="font-mono">mods</code> folder.</p>
                         <div class="flex flex-wrap items-center gap-3">
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.20.1.jar" class="mc-btn mc-btn-green">⬇️ Forge 1.20.1</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.20.1.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.20.1</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.16.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.16.5</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.17.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.17.1</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.18.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.18.2</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.19.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.19.2</a>
-                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.21.x</a>
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.12.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.12.2</a>
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.16.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.16.5</a>
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.18.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.18.2</a>
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.19.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.19.2</a>
-                            <a href="{{ $releases }}/latest/download/mineme-forge-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.21.x</a>
-                            <a href="{{ $releases }}/latest/download/mineme-neoforge-1.20.jar" class="mc-btn mc-btn-blue">⬇️ NeoForge 1.20.5–1.20.6</a>
-                            <a href="{{ $releases }}/latest/download/mineme-neoforge-1.21.jar" class="mc-btn mc-btn-blue">⬇️ NeoForge 1.21.x</a>
+                            @php($modJars = [
+                                'mineme-forge-1.20.1.jar' => 'Forge 1.20.1',
+                                'mineme-fabric-1.20.1.jar' => 'Fabric 1.20.1',
+                                'mineme-fabric-1.16.jar' => 'Fabric 1.16.5',
+                                'mineme-fabric-1.17.jar' => 'Fabric 1.17.1',
+                                'mineme-fabric-1.18.jar' => 'Fabric 1.18.2',
+                                'mineme-fabric-1.19.jar' => 'Fabric 1.19.2',
+                                'mineme-fabric-1.21.jar' => 'Fabric 1.21.x',
+                                'mineme-forge-1.12.jar' => 'Forge 1.12.2',
+                                'mineme-forge-1.16.jar' => 'Forge 1.16.5',
+                                'mineme-forge-1.18.jar' => 'Forge 1.18.2',
+                                'mineme-forge-1.19.jar' => 'Forge 1.19.2',
+                                'mineme-forge-1.21.jar' => 'Forge 1.21.x',
+                                'mineme-neoforge-1.20.jar' => 'NeoForge 1.20.5–1.20.6',
+                                'mineme-neoforge-1.21.jar' => 'NeoForge 1.21.x'
+                            ])
+                            @foreach ($modJars as $jar => $label)
+                                <a href="{{ $releases }}/latest/download/{{ $jar }}" class="mc-btn {{ $loop->first ? 'mc-btn-green' : 'mc-btn-blue' }}">⬇️ {{ $label }}</a>
+                            @endforeach
                             <a href="{{ $releases }}" class="text-sm underline text-stone-700">All releases</a>
                         </div>
                     </section>

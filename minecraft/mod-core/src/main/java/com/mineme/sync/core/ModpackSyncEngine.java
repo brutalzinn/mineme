@@ -59,8 +59,8 @@ public class ModpackSyncEngine {
     ModpackSyncEngine(String apiBaseUrl, String modpackSlug, Path gameDir, Path stateFile, Logger logger,
             SyncProgress progress) {
         this.progress = progress;
-        this.apiBaseUrl = stripTrailingSlash(apiBaseUrl);
-        this.modpackSlug = modpackSlug;
+        this.apiBaseUrl = stripTrailingSlash(SyncSettings.override(apiBaseUrl, SyncSettings.API_BASE_URL_PROPERTY));
+        this.modpackSlug = SyncSettings.override(modpackSlug, SyncSettings.MODPACK_SLUG_PROPERTY);
         this.gameDir = gameDir;
         this.stateFile = stateFile;
         this.logger = logger;

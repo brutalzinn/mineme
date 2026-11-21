@@ -62,7 +62,7 @@ cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mo
 
 ## Mod runtime test
 
-`.github/workflows/mod-runtime-test.yml` boots a real client for every loader target (HeadlessMC under Xvfb, via `headlesshq/mc-runtime-test`). Each job starts the backend with `demo-pack`, installs the built jar plus a config pointing at it, lets the test mod load a world, then checks that `mods/hello-mod.txt` and `config/mineme/pack-state.json` exist. It runs on pull requests that touch `minecraft/**` and on manual dispatch (the workflow must be on the default branch for dispatch). The game is launched with `-Dmineme.disableSyncScreen=true` so the sync screen never waits for a click; sync itself still runs.
+`.github/workflows/mod-runtime-test.yml` boots a real client for every target in `minecraft/targets.json` (HeadlessMC under Xvfb, via `headlesshq/mc-runtime-test`). Each job starts the backend with `demo-pack`, installs the built jar, points it at the backend with `-Dmineme.apiBaseUrl`/`-Dmineme.modpackSlug` (these override any loader's config file), lets the test mod load a world, then checks that `mods/hello-mod.txt` and `config/mineme/pack-state.json` exist. It runs on pull requests that touch `minecraft/**` and on manual dispatch (the workflow must be on the default branch for dispatch). The game is launched with `-Dmineme.disableSyncScreen=true` so the sync screen never waits for a click; sync itself still runs.
 
 ## Docker
 
