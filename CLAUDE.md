@@ -47,6 +47,8 @@ Fabric 1.21.x (run from `minecraft/fabric-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew
 
 Forge 1.21.x (run from `minecraft/forge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-forge-1.21-0.1.0.jar`. Forge 52.1.0 / MC 1.21.1, ForgeGradle 6; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/` with its own Forge glue.
 
+Forge 1.16.5 / 1.18.2 / 1.19.2 (`minecraft/forge-1.16/`, `forge-1.18/`, `forge-1.19/`): `./gradlew build` -> `build/libs/mineme-forge-<ver>-0.1.0.jar`. ForgeGradle 6 (runs on Java 21; toolchain Java 8 for 1.16, 17 otherwise). Each has its own Forge glue and a PoseStack (`MatrixStack` on 1.16) `ModpackSyncScreen` copy.
+
 NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
