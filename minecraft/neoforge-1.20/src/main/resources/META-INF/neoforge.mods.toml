@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="mineme"
+version="${version}"
+displayName="MineMe Modpack Sync"
+authors="MineMe"
+description='''Client-side modpack auto-sync. Downloads mod/config diffs from the MineMe backend on startup.'''
+
+[[dependencies.mineme]]
+    modId="neoforge"
+    type="required"
+    versionRange="[20.6,20.7)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.mineme]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.20.5,1.20.7)"
+    ordering="NONE"
+    side="BOTH"

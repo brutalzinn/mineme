@@ -66,6 +66,7 @@ All mod code lives under `minecraft/`, one Gradle project per (loader, MC range)
 | `fabric-mod/` | Fabric 1.20.1 | 17 | `mineme-fabric-0.1.0.jar` |
 | `fabric-1.21/` | Fabric 1.21.x | 21 | `mineme-fabric-1.21-0.1.0.jar` |
 | `neoforge-1.21/` | NeoForge 1.21.x | 21 | `mineme-neoforge-1.21-0.1.0.jar` |
+| `neoforge-1.20/` | NeoForge 1.20.5–1.20.6 (20.6; compiles `neoforge-1.21`'s glue). NeoForge 1.20.1 players use the Forge 1.20.1 jar | 21 | `mineme-neoforge-1.20-0.1.0.jar` |
 | `forge-1.21/` | Forge 1.21.x | 21 | `mineme-forge-1.21-0.1.0.jar` |
 | `forge-1.19/` | Forge 1.19–1.19.2 (Forge 43) | 17 | `mineme-forge-1.19-0.1.0.jar` |
 | `forge-1.18/` | Forge 1.18.2 (Forge 40) | 17 | `mineme-forge-1.18-0.1.0.jar` |

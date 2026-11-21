@@ -1,0 +1,44 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.78'
+}
+
+version = project.mod_version
+group = 'com.mineme.sync'
+
+base {
+    archivesName = project.archives_base_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+// NeoForge target for MC 1.21.x. The sync core comes from ../mod-core and the
+// 1.20.2+ progress screen renderer from ../gui-1.20.2 (shared with fabric-1.21);
+// only the loader glue (entrypoint, config, title-screen hook) lives here.
+sourceSets {
+    main {
+        java {
+            srcDir '../mod-core/src/main/java'
+            srcDir '../gui-1.20.2/src/main/java'
+            // NeoForge 20.6 and 21.x share the same glue API; compile neoforge-1.21's.
+            srcDir '../neoforge-1.21/src/main/java'
+        }
+    }
+}
+
+neoForge {
+    version = project.neo_version
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}
