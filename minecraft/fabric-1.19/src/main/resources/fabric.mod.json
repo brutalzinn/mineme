@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "mineme",
+  "version": "${version}",
+  "name": "MineMe Modpack Sync",
+  "description": "Client-side modpack auto-sync. Downloads mod/config diffs from the MineMe backend on startup.",
+  "authors": ["MineMe"],
+  "license": "All-Rights-Reserved",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.mineme.sync.fabric.MineMeFabric"]
+  },
+  "mixins": ["mineme.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": ">=1.19 <1.19.3",
+    "java": ">=17"
+  }
+}

@@ -1,0 +1,51 @@
+plugins {
+    id 'fabric-loom' version '1.7-SNAPSHOT'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+// The loader-agnostic sync core lives in ../mod-core, and the 1.19 progress
+// screen renderer in the Forge project; compile the very same sources here
+// instead of copying them, so both loaders always ship identical sync
+// behaviour. Only the loader glue (entrypoint, config, title-screen hook) is
+// Fabric-specific.
+def shared = '../forge-1.19/src/main/java'
+sourceSets {
+    main {
+        java {
+            srcDir '../mod-core/src/main/java'
+            srcDir '../fabric-mod/src/main/java'
+            srcDir shared
+            exclude 'com/mineme/sync/MineMeMod.java'
+            exclude 'com/mineme/sync/Config.java'
+            exclude 'com/mineme/sync/client/ClientEvents.java'
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    // Mojang names, so the shared screen compiles unchanged on both loaders.
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 17
+}

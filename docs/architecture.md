@@ -70,6 +70,8 @@ All mod code lives under `minecraft/`, one Gradle project per (loader, MC range)
 | `forge-1.19/` | Forge 1.19–1.19.2 (Forge 43) | 17 | `mineme-forge-1.19-0.1.0.jar` |
 | `forge-1.18/` | Forge 1.18.2 (Forge 40) | 17 | `mineme-forge-1.18-0.1.0.jar` |
 | `forge-1.16/` | Forge 1.16.5 (Forge 36) | 8 | `mineme-forge-1.16-0.1.0.jar` |
+| `fabric-1.19/` | Fabric 1.19–1.19.2 (reuses `fabric-mod` glue + `forge-1.19` screen) | 17 | `mineme-fabric-1.19-0.1.0.jar` |
+| `fabric-1.18/` | Fabric 1.18.2 (reuses `fabric-mod` glue + `forge-1.18` screen) | 17 | `mineme-fabric-1.18-0.1.0.jar` |
 
 Shared source folders (no build of their own): `mod-core/` (sync engine) and `gui-1.20.2/` (the 1.20.2+ `ModpackSyncScreen`, used by every 1.21 target). The 1.21 projects need Gradle itself to run on Java 21.
 
