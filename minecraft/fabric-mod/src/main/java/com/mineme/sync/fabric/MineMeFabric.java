@@ -28,7 +28,7 @@ public final class MineMeFabric implements ClientModInitializer {
     public void onInitializeClient() {
         FabricLoader loader = FabricLoader.getInstance();
         FabricConfig config = FabricConfig.load(loader.getConfigDir().resolve("mineme.properties"), LOGGER);
-        var stateFile = loader.getConfigDir().resolve("mineme").resolve("pack-state.json");
+        java.nio.file.Path stateFile = loader.getConfigDir().resolve("mineme").resolve("pack-state.json");
 
         LOGGER.info("[MineMe] Client init: scheduling background modpack sync.");
         ModpackSyncEngine engine = new ModpackSyncEngine(

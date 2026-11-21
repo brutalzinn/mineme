@@ -83,6 +83,8 @@
                         <div class="flex flex-wrap items-center gap-3">
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.20.1.jar" class="mc-btn mc-btn-green">⬇️ Forge 1.20.1</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.20.1.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.20.1</a>
+                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.16.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.16.5</a>
+                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.17.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.17.1</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.18.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.18.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.19.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.19.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.21.x</a>

@@ -107,5 +107,7 @@ it('links to the latest Forge and Fabric mod releases on the landing page', func
         ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.18.jar', false)
         ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-forge-1.19.jar', false)
         ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.18.jar', false)
-        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.19.jar', false);
+        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.19.jar', false)
+        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.16.jar', false)
+        ->assertSee('https://github.com/acme/mineme/releases/latest/download/mineme-fabric-1.17.jar', false);
 });

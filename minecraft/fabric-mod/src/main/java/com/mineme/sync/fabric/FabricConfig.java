@@ -14,8 +14,25 @@ import java.util.Properties;
  * Fabric has no built-in config system, so settings live in a plain
  * {@code config/mineme.properties} file with the same two keys as Forge's
  * {@code mineme-common.toml}. Written with defaults on first launch.
+ * Kept Java 8 compatible: Fabric 1.16 targets compile it too.
  */
-public record FabricConfig(String apiBaseUrl, String modpackSlug) {
+public final class FabricConfig {
+
+    private final String apiBaseUrl;
+    private final String modpackSlug;
+
+    public FabricConfig(String apiBaseUrl, String modpackSlug) {
+        this.apiBaseUrl = apiBaseUrl;
+        this.modpackSlug = modpackSlug;
+    }
+
+    public String apiBaseUrl() {
+        return apiBaseUrl;
+    }
+
+    public String modpackSlug() {
+        return modpackSlug;
+    }
 
     static final String DEFAULT_API_BASE_URL = "http://localhost:8000";
     static final String DEFAULT_MODPACK_SLUG = "test-pack";
