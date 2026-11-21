@@ -79,10 +79,12 @@
                     @php($releases = 'https://github.com/'.config('services.mod_releases.repository').'/releases')
                     <section id="download" class="mc-panel" aria-labelledby="download-title">
                         <h2 id="download-title" class="mc-title text-2xl mb-2">Download the mod</h2>
-                        <p class="mb-4 text-stone-700">Pick the jar for your loader (Minecraft 1.20.1) and drop it in your <code class="font-mono">mods</code> folder.</p>
+                        <p class="mb-4 text-stone-700">Pick the jar for your loader and Minecraft version and drop it in your <code class="font-mono">mods</code> folder.</p>
                         <div class="flex flex-wrap items-center gap-3">
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.20.1.jar" class="mc-btn mc-btn-green">⬇️ Forge 1.20.1</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.20.1.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.20.1</a>
+                            <a href="{{ $releases }}/latest/download/mineme-fabric-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.21.x</a>
+                            <a href="{{ $releases }}/latest/download/mineme-neoforge-1.21.jar" class="mc-btn mc-btn-blue">⬇️ NeoForge 1.21.x</a>
                             <a href="{{ $releases }}" class="text-sm underline text-stone-700">All releases</a>
                         </div>
                     </section>

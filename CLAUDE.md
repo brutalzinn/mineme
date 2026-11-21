@@ -9,9 +9,9 @@ Shared context for all agents lives in [`docs/`](docs/README.md): architecture, 
 MineMe is a proof-of-concept Minecraft modpack sync system made of two parts that live in this repo:
 
 - **Laravel 13 backend** (repo root): Livewire 3/Volt + Breeze UI, Pest tests. Creators publish modpack versions as git-style commits. Files are stored in content-addressable storage.
-- **Forge 1.20.1 client mod** (`forge-mod/`, Forge 47.4.28, Java 17): on game startup it asks the backend for a diff and downloads, replaces, or deletes files under the game directory. See `forge-mod/README.md` for install, config (`mineme-common.toml`: `apiBaseUrl`, `modpackSlug`), and on-screen behavior.
+- **Forge 1.20.1 client mod** (`minecraft/forge-mod/`, Forge 47.4.28, Java 17): on game startup it asks the backend for a diff and downloads, replaces, or deletes files under the game directory. See `minecraft/forge-mod/README.md` for install, config (`mineme-common.toml`: `apiBaseUrl`, `modpackSlug`), and on-screen behavior.
 
-Development happens in WSL2, while Minecraft (TLauncher) runs on Windows. Copy the built jar to `/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/`. A Fabric 1.20.1 client mod lives in `fabric-mod/` (see its README); it compiles the Forge project's `core` package and `ModpackSyncScreen` directly, so keep those free of Forge imports.
+Development happens in WSL2, while Minecraft (TLauncher) runs on Windows. Copy the built jar to `/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/`. A Fabric 1.20.1 client mod lives in `minecraft/fabric-mod/` (see its README); it compiles `minecraft/mod-core/` and the Forge project's `ModpackSyncScreen` directly, so keep those free of Forge imports.
 
 ## Commands
 
@@ -32,15 +32,20 @@ php artisan app:seed-demo-modpack       # creates slug `demo-pack` with one comm
 php artisan app:create-demo-commit update|remove   # advances demo-pack to test incremental sync
 ```
 
-Forge mod (run from `forge-mod/`):
+Forge mod (run from `minecraft/forge-mod/`):
 
 ```sh
 ./gradlew build                         # -> build/libs/mineme-0.1.0.jar
-./gradlew test                          # JUnit 5, covers com.mineme.sync.core only
+./gradlew test                          # JUnit 5, runs mod-core's tests (com.mineme.sync.core)
+./gradlew check                         # tests + compileCoreJava8 (core must build for Java 8)
 ./gradlew test --tests '*UnknownCommitTest'
 ```
 
-Fabric mod (run from `fabric-mod/`): `./gradlew build` -> `build/libs/mineme-fabric-0.1.0.jar`. No tests of its own; the shared engine is tested in `forge-mod/`.
+Fabric mod (run from `minecraft/fabric-mod/`): `./gradlew build` -> `build/libs/mineme-fabric-0.1.0.jar`. No tests of its own; the shared engine is tested in `minecraft/forge-mod/`.
+
+Fabric 1.21.x (run from `minecraft/fabric-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-fabric-1.21-0.1.0.jar`. Gradle itself must run on Java 21 for MC 1.21 (locally: `~/.local/jdks/jdk-21.0.13.1+2`). It reuses `minecraft/mod-core/`, `minecraft/fabric-mod/`'s loader glue and the shared 1.20.2+ `ModpackSyncScreen` in `minecraft/gui-1.20.2/`.
+
+NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
@@ -62,7 +67,7 @@ Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (whi
 
 **Publishing flow (UI):** `ModpackWizard` (`/modpacks/create`) and `CommitEditor` (`/modpacks/{slug}/edit`) are Livewire components. They copy uploads into `storage/app/mineme-staging/{uuid}/`, create a `CommitJob` status row, and dispatch `ProcessModpackCommit`, which calls `CommitService`. The UI then polls `checkCommitJobStatus()` while the job moves through pending, processing, and done or failed.
 
-**Forge mod layout:** `com.mineme.sync.core` holds the sync engine, manifest, `PackState` (`config/mineme/pack-state.json`), `SyncProgress`, and `RestartManager`. It must not import Forge or Minecraft classes so it stays unit-testable. `com.mineme.sync` is the Forge loader and config glue. `com.mineme.sync.client` replaces the title screen with the sync progress screen once per session. Sync runs on a background thread and never blocks or crashes startup when the network fails.
+**Mod layout:** `minecraft/mod-core/` holds `com.mineme.sync.core` (sync engine, manifest, `PackState` at `config/mineme/pack-state.json`, `SyncProgress`, `SyncScreenModel`, `RestartManager`) and its tests; every loader project compiles it via `srcDir`. It must not import Forge or Minecraft classes, and must stay Java 8 compatible (target: MC 1.12.2 to latest); `minecraft/forge-mod`'s `./gradlew check` runs `compileCoreJava8` to enforce this. Per-version GUIs only render `SyncScreenModel` draw ops. `com.mineme.sync` is the Forge loader and config glue. `com.mineme.sync.client` replaces the title screen with the sync progress screen once per session. Sync runs on a background thread and never blocks or crashes startup when the network fails.
 
 ## Project constraints
 

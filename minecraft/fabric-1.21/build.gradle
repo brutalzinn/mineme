@@ -1,0 +1,45 @@
+plugins {
+    id 'fabric-loom' version '1.7-SNAPSHOT'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+// Fabric target for MC 1.21.x. Only the progress screen renderer is specific
+// to this range (1.20.2+ changed Screen#renderBackground); the sync core comes
+// from ../mod-core and the loader glue (entrypoint, config, title-screen
+// mixin) from ../fabric-mod, compiled from the very same sources.
+sourceSets {
+    main {
+        java {
+            srcDir '../mod-core/src/main/java'
+            srcDir '../fabric-mod/src/main/java'
+            srcDir '../gui-1.20.2/src/main/java'
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}

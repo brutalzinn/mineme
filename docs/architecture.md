@@ -56,11 +56,12 @@ Because every commit holds its full tree, any commit's contents load as `path =>
 
 Tests run with `QUEUE_CONNECTION=sync`, so the job runs inline.
 
-## Forge mod (`forge-mod/`)
+## Client mods (`minecraft/mod-core/`, `minecraft/forge-mod/`, `minecraft/fabric-mod/`)
 
-- **`com.mineme.sync.core`** contains `ModpackSyncEngine`, `ModpackManifest`, `PackState`, `SyncProgress`, `RestartManager`, and `UnknownCommitException`. It **must not import Forge or Minecraft classes** (slf4j is the only exception) so it can be unit tested with plain JUnit.
+- **`minecraft/mod-core/`** holds `com.mineme.sync.core`: `ModpackSyncEngine`, `ModpackManifest`, `PackState`, `SyncProgress`, `SyncScreenModel`, `RestartManager`, and `UnknownCommitException`, plus their JUnit tests. It is a plain source folder (no Gradle build of its own): every loader project adds it with `srcDir '../mod-core/src/main/java'`, and `minecraft/forge-mod` runs its tests. It **must not import Forge or Minecraft classes** (slf4j and Gson are the only exceptions) and **must compile for Java 8**, because the same sources ship to MC 1.12.2 through latest. `minecraft/forge-mod`'s `./gradlew check` runs `compileCoreJava8` to enforce that.
+  - `SyncScreenModel` turns a `SyncProgress` snapshot into draw operations (rectangles, text) and a button state. Each Minecraft version only needs a small renderer that maps those onto its GUI API.
   - The engine downloads in parallel (4 threads), verifies each file's SHA1, deletes removed files, and saves the current commit to `config/mineme/pack-state.json`.
   - `resolveSafe()` resolves every relative path under the game directory and rejects path traversal.
   - Sync is offline-first: any network failure is logged and startup continues.
 - **`com.mineme.sync`** (`MineMeMod`, `Config`) is the Forge glue: `FMLCommonSetupEvent` and `ForgeConfigSpec` (`apiBaseUrl`, `modpackSlug`).
-- **`com.mineme.sync.client`** is client-only. `ClientEvents` swaps the title screen for `ModpackSyncScreen` once per session. That screen polls `SyncProgress` (per-file add/replace/delete status and streamed byte counts), shows overall and per-file progress bars plus a scrolling file list, and ends with a summary and Restart/Continue buttons.
+- **`com.mineme.sync.client`** is client-only. `ClientEvents` swaps the title screen for `ModpackSyncScreen` once per session. That screen is the 1.20+ (`GuiGraphics`) renderer of `SyncScreenModel`: overall and per-file progress bars, a scrolling file list, and a summary with Restart/Continue buttons.

@@ -38,18 +38,33 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Test and build Forge mod
-        working-directory: forge-mod
+        working-directory: minecraft/forge-mod
         run: ./gradlew test build -Pmod_version=${{ steps.version.outputs.version }}
 
       - name: Build Fabric mod
-        working-directory: fabric-mod
+        working-directory: minecraft/fabric-mod
+        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build Fabric 1.21 mod
+        working-directory: minecraft/fabric-1.21
+        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+
+      - name: Build NeoForge 1.21 mod
+        working-directory: minecraft/neoforge-1.21
         run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
 
       - name: Collect jars
         run: |
           mkdir dist
-          cp forge-mod/build/libs/mineme-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.20.1.jar
-          cp fabric-mod/build/libs/mineme-fabric-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.20.1.jar
+          cp minecraft/forge-mod/build/libs/mineme-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.20.1.jar
+          cp minecraft/fabric-mod/build/libs/mineme-fabric-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.20.1.jar
+          cp minecraft/fabric-1.21/build/libs/mineme-fabric-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.21.jar
+          cp minecraft/neoforge-1.21/build/libs/mineme-neoforge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-neoforge-1.21.jar
 
       - uses: softprops/action-gh-release@v2
         with:

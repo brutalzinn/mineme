@@ -64,5 +64,6 @@
   "[blade]": {
     "editor.defaultFormatter": "onecentlin.laravel-blade"
   },
-  "editor.formatOnSave": false
+  "editor.formatOnSave": false,
+  "java.configuration.updateBuildConfiguration": "disabled"
 }

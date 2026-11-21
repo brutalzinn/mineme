@@ -41,7 +41,7 @@
     {
       "label": "Forge mod: install jar to Windows mods folder",
       "type": "shell",
-      "command": "cp forge-mod/build/libs/*.jar /mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/",
+      "command": "cp minecraft/forge-mod/build/libs/*.jar /mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/",
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": []
     }

@@ -4,7 +4,7 @@
 
 - The code runs in **WSL2 Ubuntu**, with PHP 8.4, Composer, Node, and JDK 17.
 - **Minecraft runs on Windows** through TLauncher, using the Forge 1.20.1 profile. From WSL, the Windows game folder is `/mnt/c/Users/rober/AppData/Roaming/.minecraft/`.
-- On this machine, `localhost:8000` is reachable from Windows into WSL2. If the networking mode changes, see `forge-mod/README.md` for the fallback that uses the WSL IP address.
+- On this machine, `localhost:8000` is reachable from Windows into WSL2. If the networking mode changes, see `minecraft/forge-mod/README.md` for the fallback that uses the WSL IP address.
 - `sudo` needs a real terminal. Agents can't run it, so ask the user to run it themselves.
 
 ## Backend
@@ -48,7 +48,7 @@ php artisan dusk
 ## Forge mod
 
 ```sh
-cd forge-mod
+cd minecraft/forge-mod
 ./gradlew build      # -> build/libs/mineme-0.1.0.jar (the first run takes several minutes)
 ./gradlew test       # JUnit 5, covers the core package only
 cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/"
