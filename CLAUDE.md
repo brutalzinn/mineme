@@ -45,7 +45,7 @@ Fabric mod (run from `minecraft/fabric-mod/`): `./gradlew build` -> `build/libs/
 
 Fabric 1.21.x (run from `minecraft/fabric-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-fabric-1.21-0.1.0.jar`. Gradle itself must run on Java 21 for MC 1.21 (locally: `~/.local/jdks/jdk-21.0.13.1+2`). It reuses `minecraft/mod-core/`, `minecraft/fabric-mod/`'s loader glue and the shared 1.20.2+ `ModpackSyncScreen` in `minecraft/gui-1.20.2/`.
 
-Forge 1.21.x (`minecraft/forge-1.21/`, Forge 52, ForgeGradle 6) is scaffolded but its first build has not finished yet; task #1416.
+Forge 1.21.x (run from `minecraft/forge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-forge-1.21-0.1.0.jar`. Forge 52.1.0 / MC 1.21.1, ForgeGradle 6; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/` with its own Forge glue.
 
 NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 

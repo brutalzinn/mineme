@@ -84,6 +84,7 @@
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.20.1.jar" class="mc-btn mc-btn-green">⬇️ Forge 1.20.1</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.20.1.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.20.1</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.21.x</a>
+                            <a href="{{ $releases }}/latest/download/mineme-forge-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.21.x</a>
                             <a href="{{ $releases }}/latest/download/mineme-neoforge-1.21.jar" class="mc-btn mc-btn-blue">⬇️ NeoForge 1.21.x</a>
                             <a href="{{ $releases }}" class="text-sm underline text-stone-700">All releases</a>
                         </div>

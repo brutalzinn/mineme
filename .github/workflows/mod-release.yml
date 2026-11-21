@@ -58,6 +58,10 @@ jobs:
         working-directory: minecraft/neoforge-1.21
         run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
 
+      - name: Build Forge 1.21 mod
+        working-directory: minecraft/forge-1.21
+        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+
       - name: Collect jars
         run: |
           mkdir dist
@@ -65,6 +69,7 @@ jobs:
           cp minecraft/fabric-mod/build/libs/mineme-fabric-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.20.1.jar
           cp minecraft/fabric-1.21/build/libs/mineme-fabric-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.21.jar
           cp minecraft/neoforge-1.21/build/libs/mineme-neoforge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-neoforge-1.21.jar
+          cp minecraft/forge-1.21/build/libs/mineme-forge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.21.jar
 
       - uses: softprops/action-gh-release@v2
         with:

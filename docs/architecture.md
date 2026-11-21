@@ -66,7 +66,7 @@ All mod code lives under `minecraft/`, one Gradle project per (loader, MC range)
 | `fabric-mod/` | Fabric 1.20.1 | 17 | `mineme-fabric-0.1.0.jar` |
 | `fabric-1.21/` | Fabric 1.21.x | 21 | `mineme-fabric-1.21-0.1.0.jar` |
 | `neoforge-1.21/` | NeoForge 1.21.x | 21 | `mineme-neoforge-1.21-0.1.0.jar` |
-| `forge-1.21/` | Forge 1.21.x (work in progress, not yet building) | 21 | `mineme-forge-1.21-0.1.0.jar` |
+| `forge-1.21/` | Forge 1.21.x | 21 | `mineme-forge-1.21-0.1.0.jar` |
 
 Shared source folders (no build of their own): `mod-core/` (sync engine) and `gui-1.20.2/` (the 1.20.2+ `ModpackSyncScreen`, used by every 1.21 target). The 1.21 projects need Gradle itself to run on Java 21.
 
