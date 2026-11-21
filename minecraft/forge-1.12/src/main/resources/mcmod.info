@@ -1,0 +1,8 @@
+[{
+  "modid": "mineme",
+  "name": "MineMe Modpack Sync",
+  "description": "Client-side modpack auto-sync. Downloads mod/config diffs from the MineMe backend on startup.",
+  "version": "${version}",
+  "mcversion": "1.12.2",
+  "authorList": ["MineMe"]
+}]

@@ -45,6 +45,10 @@ jobs:
         working-directory: minecraft/fabric-mod
         run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
 
+      - name: Build Forge 1.12.2 mod
+        working-directory: minecraft/forge-1.12
+        run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
+
       - name: Build Forge 1.16 mod
         working-directory: minecraft/forge-1.16
         run: ./gradlew build -Pmod_version=${{ steps.version.outputs.version }}
@@ -102,6 +106,7 @@ jobs:
           cp minecraft/fabric-1.19/build/libs/mineme-fabric-1.19-${{ steps.version.outputs.version }}.jar dist/mineme-fabric-1.19.jar
           cp minecraft/neoforge-1.21/build/libs/mineme-neoforge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-neoforge-1.21.jar
           cp minecraft/forge-1.21/build/libs/mineme-forge-1.21-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.21.jar
+          cp minecraft/forge-1.12/build/libs/mineme-forge-1.12-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.12.jar
           cp minecraft/forge-1.16/build/libs/mineme-forge-1.16-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.16.jar
           cp minecraft/forge-1.18/build/libs/mineme-forge-1.18-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.18.jar
           cp minecraft/forge-1.19/build/libs/mineme-forge-1.19-${{ steps.version.outputs.version }}.jar dist/mineme-forge-1.19.jar

@@ -88,6 +88,7 @@
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.18.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.18.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.19.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.19.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-fabric-1.21.jar" class="mc-btn mc-btn-blue">⬇️ Fabric 1.21.x</a>
+                            <a href="{{ $releases }}/latest/download/mineme-forge-1.12.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.12.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.16.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.16.5</a>
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.18.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.18.2</a>
                             <a href="{{ $releases }}/latest/download/mineme-forge-1.19.jar" class="mc-btn mc-btn-blue">⬇️ Forge 1.19.2</a>
