@@ -100,6 +100,7 @@
                             @foreach ($modJars as $jar => $label)
                                 <a href="{{ $releases }}/latest/download/{{ $jar }}" class="mc-btn {{ $loop->first ? 'mc-btn-green' : 'mc-btn-blue' }}">⬇️ {{ $label }}</a>
                             @endforeach
+                            <a href="{{ $releases }}/latest/download/mineme-all.zip" class="text-sm underline text-stone-700">All jars (zip)</a>
                             <a href="{{ $releases }}" class="text-sm underline text-stone-700">All releases</a>
                         </div>
                     </section>

@@ -48,6 +48,8 @@ jobs:
         with:
           distribution: temurin
           java-version: |
+            8
+            16
             17
             21
 
@@ -81,10 +83,36 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: minecraft/targets.json
+
+      # One zip with every jar, checksums, and a release body listing which
+      # jar fits which loader/MC version.
+      - name: Bundle all jars and write release notes
+        run: |
+          cd dist
+          sha256sum *.jar > SHA256SUMS.txt
+          zip -q mineme-all-${{ needs.targets.outputs.version }}.zip *.jar SHA256SUMS.txt
+          cp mineme-all-${{ needs.targets.outputs.version }}.zip mineme-all.zip
+          {
+            echo "Pick the jar for your loader and Minecraft version, or grab \`mineme-all.zip\` for every target."
+            echo
+            echo "| Loader / MC | Jar |"
+            echo "|---|---|"
+            jq -r '.[] | "| \(.label) | `\(.asset)` |"' ../src/minecraft/targets.json
+          } > ../notes.md
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: mod-v${{ needs.targets.outputs.version }}
           name: MineMe mod ${{ needs.targets.outputs.version }}
+          body_path: notes.md
           generate_release_notes: true
           make_latest: true
-          files: dist/*.jar
+          files: |
+            dist/*.jar
+            dist/mineme-all.zip
+            dist/mineme-all-*.zip
+            dist/SHA256SUMS.txt
