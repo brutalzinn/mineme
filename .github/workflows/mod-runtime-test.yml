@@ -14,7 +14,7 @@ jobs:
     outputs:
       matrix: ${{ steps.read.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: read
         run: echo "matrix=$(jq -c . minecraft/targets.json)" >> "$GITHUB_OUTPUT"
 
@@ -28,7 +28,7 @@ jobs:
         include: ${{ fromJSON(needs.targets.outputs.matrix) }}
     name: ${{ matrix.loader }} ${{ matrix.mc }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -52,12 +52,12 @@ jobs:
           for i in $(seq 30); do curl -sf -o /dev/null http://127.0.0.1:8000/up && break; sleep 0.5; done
           curl -sf "http://127.0.0.1:8000/api/modpacks/demo-pack/diff" | head -c 500
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Build mod
         working-directory: minecraft/${{ matrix.project }}
@@ -87,7 +87,7 @@ jobs:
 
       - name: Upload logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: logs-${{ matrix.project }}
           path: |
