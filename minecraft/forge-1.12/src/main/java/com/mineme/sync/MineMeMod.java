@@ -1,7 +1,7 @@
 package com.mineme.sync;
 
 import com.mineme.sync.client.ModpackSyncScreen;
-import com.mineme.sync.core.ModpackSyncEngine;
+import com.mineme.sync.core.SyncLauncher;
 import com.mineme.sync.core.SyncProgress;
 import com.mineme.sync.core.FirstTitleScreen;
 import net.minecraft.client.gui.GuiMainMenu;
@@ -16,8 +16,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Forge 1.12.2 loader glue: reads {@code config/mineme.cfg}, runs the shared
@@ -32,39 +30,26 @@ public class MineMeMod {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("mineme");
 
-    private static final ExecutorService SYNC_THREAD = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "mineme-modpack-sync");
-        t.setDaemon(true);
-        return t;
-    });
-
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         File configDir = event.getModConfigurationDirectory();
         Configuration config = new Configuration(new File(configDir, "mineme.cfg"));
-        String apiBaseUrl = config.getString("apiBaseUrl", Configuration.CATEGORY_GENERAL, "http://localhost:8000",
+        String apiBaseUrl = config.getString("apiBaseUrl", Configuration.CATEGORY_GENERAL, "",
                 "Base URL of the MineMe backend exposing GET /api/modpacks/{slug}/diff.");
-        String modpackSlug = config.getString("modpackSlug", Configuration.CATEGORY_GENERAL, "test-pack",
-                "Slug of the modpack to sync.");
+        String modpackSlug = config.getString("modpackSlug", Configuration.CATEGORY_GENERAL, "",
+                "Slug of the modpack to sync. Leave both blank to paste a pack link in game instead.");
         if (config.hasChanged()) {
             config.save();
         }
 
         Path gameDir = configDir.toPath().toAbsolutePath().getParent();
         Path stateFile = configDir.toPath().resolve("mineme").resolve("pack-state.json");
-        ModpackSyncEngine engine = new ModpackSyncEngine(apiBaseUrl.trim(), modpackSlug.trim(), gameDir, stateFile, LOGGER);
+        SyncLauncher.INSTANCE.init(gameDir, stateFile.getParent().getParent(), apiBaseUrl.trim(), modpackSlug.trim(), LOGGER);
 
         MinecraftForge.EVENT_BUS.register(this);
 
         LOGGER.info("[MineMe] Pre-init: scheduling background modpack sync.");
-        SYNC_THREAD.submit(() -> {
-            try {
-                engine.sync();
-            } catch (Exception e) {
-                LOGGER.error("[MineMe] Unexpected error during modpack sync; continuing without blocking game startup.", e);
-            }
-        });
     }
 
     /** Replaces only the very first main menu of the session with the sync screen. */

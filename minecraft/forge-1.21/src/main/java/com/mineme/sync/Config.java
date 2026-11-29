@@ -22,18 +22,18 @@ public class Config {
                     "If the Minecraft client runs on Windows and the backend runs inside WSL2,",
                     "'localhost' may not be reachable depending on your WSL2 networking mode -",
                     "try the WSL2 VM IP (run 'ip addr show eth0' inside WSL) if the default fails.")
-            .define("apiBaseUrl", "http://localhost:8000");
+            .define("apiBaseUrl", "");
 
     private static final ForgeConfigSpec.ConfigValue<String> MODPACK_SLUG = BUILDER
             .comment(
                     "Slug of the modpack to sync, as defined on the backend.",
-                    "TODO: replace 'test-pack' with the real seeded slug reported by the backend team.")
-            .define("modpackSlug", "test-pack");
+                    "Leave both blank to paste a pack link in game instead (saved to config/mineme/server.json).")
+            .define("modpackSlug", "");
 
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
-    public static volatile String apiBaseUrl = "http://localhost:8000";
-    public static volatile String modpackSlug = "test-pack";
+    public static volatile String apiBaseUrl = "";
+    public static volatile String modpackSlug = "";
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {

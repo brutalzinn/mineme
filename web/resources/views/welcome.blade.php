@@ -57,8 +57,8 @@
                         <div class="grid gap-6 sm:grid-cols-3">
                             <div class="mc-panel-flat">
                                 <div class="mc-slot w-12 h-12 flex items-center justify-center text-2xl mb-3">1️⃣</div>
-                                <h3 class="mc-title-sm mb-1">Install Forge or Fabric</h3>
-                                <p class="text-sm text-stone-700">Use the Forge or Fabric 1.20.1 installer for your launcher.</p>
+                                <h3 class="mc-title-sm mb-1">Install a mod loader</h3>
+                                <p class="text-sm text-stone-700">Use the Forge, NeoForge or Fabric installer for the pack's Minecraft version.</p>
                             </div>
 
                             <div class="mc-panel-flat">
@@ -69,8 +69,8 @@
 
                             <div class="mc-panel-flat">
                                 <div class="mc-slot w-12 h-12 flex items-center justify-center text-2xl mb-3">3️⃣</div>
-                                <h3 class="mc-title-sm mb-1">Play</h3>
-                                <p class="text-sm text-stone-700">The pack syncs on launch. A restart prompt appears when files changed.</p>
+                                <h3 class="mc-title-sm mb-1">Paste the pack link</h3>
+                                <p class="text-sm text-stone-700">Start the game, paste the pack link your friend shared, and click Save. The pack syncs on every launch, and a restart prompt appears when files changed.</p>
                             </div>
                         </div>
                     </section>

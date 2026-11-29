@@ -6,6 +6,7 @@
       "type": "shell",
       "command": "php artisan serve --host=0.0.0.0 --port=8000",
       "isBackground": true,
+      "options": { "cwd": "${workspaceFolder}/web" },
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "group": "backend" }
     },
@@ -14,6 +15,7 @@
       "type": "shell",
       "command": "php artisan queue:work --tries=3",
       "isBackground": true,
+      "options": { "cwd": "${workspaceFolder}/web" },
       "problemMatcher": [],
       "presentation": { "panel": "dedicated", "group": "backend" }
     },
@@ -21,6 +23,7 @@
       "label": "Laravel: run tests (Pest)",
       "type": "shell",
       "command": "./vendor/bin/pest",
+      "options": { "cwd": "${workspaceFolder}/web" },
       "problemMatcher": [],
       "group": "test"
     },
@@ -28,13 +31,14 @@
       "label": "Laravel: migrate fresh + seed",
       "type": "shell",
       "command": "php artisan migrate:fresh --seed",
+      "options": { "cwd": "${workspaceFolder}/web" },
       "problemMatcher": []
     },
     {
       "label": "Forge mod: build",
       "type": "shell",
       "command": "./gradlew build",
-      "options": { "cwd": "${workspaceFolder}/forge-mod" },
+      "options": { "cwd": "${workspaceFolder}/minecraft/forge-mod" },
       "problemMatcher": [],
       "group": "build"
     },

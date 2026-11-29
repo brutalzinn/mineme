@@ -7,7 +7,13 @@
 - On this machine, `localhost:8000` is reachable from Windows into WSL2. If the networking mode changes, see `minecraft/forge-mod/README.md` for the fallback that uses the WSL IP address.
 - `sudo` needs a real terminal. Agents can't run it, so ask the user to run it themselves.
 
+## Repo layout and root Makefile
+
+The Laravel app lives in `web/`; the mods live in `minecraft/`. Run backend commands from `web/`, or use the root `Makefile` from the repo root (`make help`): `make setup|dev|serve|queue|test|pint|dusk`, `make demo|demo-update|demo-remove`, `make mod` (Forge 1.20.1), `make mod-<project>`, `make mods` (every target in `minecraft/targets.json`, using `JDK21` for Java 21 targets), `make jars` (builds all and copies them to `output/` under their release asset names), `make install-mod`, `make docker-up|docker-down`, and `make deploy` (forwards to `web/Makefile`).
+
 ## Backend
+
+Run from `web/`:
 
 ```sh
 composer setup                                  # first-time setup
@@ -62,11 +68,11 @@ cp build/libs/mineme-0.1.0.jar "/mnt/c/Users/rober/AppData/Roaming/.minecraft/mo
 
 ## Mod runtime test
 
-`.github/workflows/mod-runtime-test.yml` boots a real client for every target in `minecraft/targets.json` (HeadlessMC under Xvfb, via `headlesshq/mc-runtime-test`). Each job starts the backend with `demo-pack`, installs the built jar, points it at the backend with `-Dmineme.apiBaseUrl`/`-Dmineme.modpackSlug` (these override any loader's config file), lets the test mod load a world, then checks that `mods/hello-mod.txt` and `config/mineme/pack-state.json` exist. It runs on pull requests that touch `minecraft/**` and on manual dispatch (the workflow must be on the default branch for dispatch). The game is launched with `-Dmineme.disableSyncScreen=true` so the sync screen never waits for a click; sync itself still runs.
+`.github/workflows/mod-runtime-test.yml` boots a real client for every target in `minecraft/targets.json` (HeadlessMC under Xvfb, via `headlesshq/mc-runtime-test`). Each job starts the backend with `demo-pack`, installs the built jar, points it at the backend with `-Dmineme.packLink=http://127.0.0.1:8000/modpacks/demo-pack` (the same path as a player pasting the link and clicking Save), lets the test mod load a world, then checks that `mods/hello-mod.txt`, `config/mineme/pack-state.json` and `config/mineme/server.json` exist. It runs on pull requests that touch `minecraft/**` and on manual dispatch (the workflow must be on the default branch for dispatch). The game is launched with `-Dmineme.disableSyncScreen=true` so the sync screen never waits for a click; sync itself still runs.
 
 ## Docker
 
-First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` with the output of `php artisan key:generate --show`. `.env.docker` is gitignored.
+Run from `web/`. First-time setup: `cp .env.docker.example .env.docker`, then fill in `APP_KEY` with the output of `php artisan key:generate --show`. `.env.docker` is gitignored.
 
 `docker compose up -d --build` starts everything the project needs:
 

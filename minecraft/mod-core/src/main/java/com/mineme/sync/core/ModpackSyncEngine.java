@@ -82,10 +82,8 @@ public class ModpackSyncEngine {
      */
     public void sync() {
         if (isBlank(modpackSlug)) {
-            String msg = "[MineMe] modpackSlug is not configured; skipping modpack sync. " +
-                    "Edit the mod config file and set modpackSlug, then restart.";
-            logger.warn(msg);
-            progress.failed(msg);
+            logger.warn("[MineMe] No modpack configured; waiting for a pack link.");
+            progress.needsLink("");
             return;
         }
 
@@ -109,19 +107,19 @@ public class ModpackSyncEngine {
             } catch (Exception retryFailure) {
                 logger.warn("[MineMe] Retry after unknown-commit reset also failed; continuing offline. Cause: {}",
                         retryFailure.toString());
-                progress.failed("Could not reach modpack sync server; continuing offline.");
+                progress.unreachable("Could not reach the modpack server at " + apiBaseUrl + ".");
                 return;
             }
         } catch (Exception e) {
             logger.warn("[MineMe] Could not reach modpack sync server ({}); continuing offline. Cause: {}",
                     apiBaseUrl, e.toString());
-            progress.failed("Could not reach modpack sync server; continuing offline.");
+            progress.unreachable(unreachableMessage(e));
             return;
         }
 
         if (manifest == null) {
             logger.warn("[MineMe] Modpack sync server returned an unparseable response; skipping sync.");
-            progress.failed("Modpack sync server returned an unparseable response.");
+            progress.unreachable("The modpack server returned an unreadable response.");
             return;
         }
 
@@ -209,6 +207,14 @@ public class ModpackSyncEngine {
             }
             return new String(out.toByteArray(), StandardCharsets.UTF_8);
         }
+    }
+
+    private String unreachableMessage(Exception e) {
+        String message = e.getMessage();
+        if (message != null && message.startsWith("Diff endpoint returned HTTP 404")) {
+            return "Modpack '" + modpackSlug + "' was not found on " + apiBaseUrl + ".";
+        }
+        return "Could not reach the modpack server at " + apiBaseUrl + ".";
     }
 
     private ModpackManifest fetchDiff(String currentCommit) throws IOException {

@@ -34,8 +34,8 @@ public final class FabricConfig {
         return modpackSlug;
     }
 
-    static final String DEFAULT_API_BASE_URL = "http://localhost:8000";
-    static final String DEFAULT_MODPACK_SLUG = "test-pack";
+    static final String DEFAULT_API_BASE_URL = "";
+    static final String DEFAULT_MODPACK_SLUG = "";
 
     public static FabricConfig load(Path file, Logger logger) {
         Properties props = new Properties();
@@ -51,7 +51,7 @@ public final class FabricConfig {
             try {
                 Files.createDirectories(file.getParent());
                 try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-                    props.store(writer, "MineMe modpack sync. apiBaseUrl: backend base URL; modpackSlug: modpack to sync.");
+                    props.store(writer, "MineMe modpack sync. apiBaseUrl: backend base URL; modpackSlug: modpack to sync. Leave blank to paste a pack link in game.");
                 }
             } catch (IOException e) {
                 logger.warn("[MineMe] Could not write default config {}.", file, e);

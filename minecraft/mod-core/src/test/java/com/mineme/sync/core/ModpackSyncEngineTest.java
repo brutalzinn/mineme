@@ -93,6 +93,26 @@ class ModpackSyncEngineTest {
     }
 
     @Test
+    void aNewPlayerPastesThePackLinkAndGetsTheFiles() throws Exception {
+        diffBody = manifest("c1", "[" + entry("mods/a.jar", "jar-bytes") + "]", "[]", "[]");
+        SyncLauncher launcher = new SyncLauncher(progress);
+        launcher.init(gameDir, gameDir.resolve("config"), "", "", LOGGER);
+        assertEquals(SyncProgress.Phase.NEEDS_LINK, progress.get().phase());
+
+        assertNull(launcher.submitLink("  " + baseUrl + "/modpacks/test-pack  "));
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (progress.get().phase() != SyncProgress.Phase.CHANGES_APPLIED && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+
+        assertEquals(SyncProgress.Phase.CHANGES_APPLIED, progress.get().phase());
+        assertEquals("jar-bytes", Files.readString(gameDir.resolve("mods/a.jar")));
+        assertEquals("c1", PackState.load(stateFile).commitId);
+        assertEquals(baseUrl + "/modpacks/test-pack",
+                SavedServer.load(gameDir.resolve("config/mineme/server.json")).toLink());
+    }
+
+    @Test
     void incrementalSyncReplacesModifiedDeletesRemovedAndLeavesOthersAlone() throws Exception {
         new PackState("c1", "test-pack").save(stateFile);
         write("mods/keep.jar", "keep");
@@ -148,7 +168,18 @@ class ModpackSyncEngineTest {
         sync();
 
         assertEquals("c1", PackState.load(stateFile).commitId);
-        assertEquals(SyncProgress.Phase.FAILED, progress.get().phase());
+        assertEquals(SyncProgress.Phase.UNREACHABLE, progress.get().phase());
+    }
+
+    @Test
+    void unknownSlugAsksForAnotherLink() throws Exception {
+        diffStatus = 404;
+        diffBody = "{\"message\":\"Not Found\"}";
+
+        sync();
+
+        assertEquals(SyncProgress.Phase.UNREACHABLE, progress.get().phase());
+        assertTrue(progress.get().statusMessage().contains("'test-pack' was not found"));
     }
 
     @Test
@@ -158,7 +189,7 @@ class ModpackSyncEngineTest {
         sync();
 
         assertNull(PackState.load(stateFile));
-        assertEquals(SyncProgress.Phase.FAILED, progress.get().phase());
+        assertEquals(SyncProgress.Phase.UNREACHABLE, progress.get().phase());
     }
 
     @Test
@@ -178,7 +209,7 @@ class ModpackSyncEngineTest {
     void blankSlugSkipsSyncWithoutContactingTheServer() {
         new ModpackSyncEngine(baseUrl, " ", gameDir, stateFile, LOGGER, progress).sync();
 
-        assertEquals(SyncProgress.Phase.FAILED, progress.get().phase());
+        assertEquals(SyncProgress.Phase.NEEDS_LINK, progress.get().phase());
         assertNull(PackState.load(stateFile));
     }
 

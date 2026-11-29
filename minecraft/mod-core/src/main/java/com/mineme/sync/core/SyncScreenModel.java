@@ -30,7 +30,9 @@ public final class SyncScreenModel {
         /** Failed after touching files: a single "Continue" button. */
         CONTINUE,
         /** Changes applied: "Restart Game" and "Continue Without Restarting". */
-        RESTART_OR_CONTINUE
+        RESTART_OR_CONTINUE,
+        /** No usable server: pack link text field, "Save" and "Play offline". */
+        LINK_FORM
     }
 
     /** One primitive draw call. Colors are 0xRRGGBB for text, 0xAARRGGBB for rectangles. */
@@ -74,6 +76,15 @@ public final class SyncScreenModel {
     public static final int BUTTON_WIDTH = 200;
     public static final int BUTTON_HEIGHT = 20;
 
+    public static final String LINK_TITLE = "Connect to a modpack";
+    public static final String LINK_HELP = "Paste the pack link from the MineMe website and click Save.";
+    public static final String SAVE = "Save";
+    public static final String PLAY_OFFLINE = "Play offline";
+    public static final String CHANGE_SERVER = "Change server";
+    /** Max characters the pack link field accepts. */
+    public static final int LINK_MAX_LENGTH = 256;
+    public static final int LINK_BUTTON_WIDTH = 150;
+
     private SyncScreenModel() {
     }
 
@@ -88,7 +99,8 @@ public final class SyncScreenModel {
         if (Boolean.getBoolean(DISABLE_SCREEN_PROPERTY)) {
             return false;
         }
-        // Sync already finished (or failed) with nothing worth showing.
+        // Sync already finished (or failed) with nothing worth showing. NEEDS_LINK and
+        // UNREACHABLE are shown: the player can paste a (new) pack link or play offline.
         return phase != SyncProgress.Phase.UP_TO_DATE && phase != SyncProgress.Phase.FAILED;
     }
 
@@ -102,6 +114,9 @@ public final class SyncScreenModel {
                 return snapshot.files().isEmpty() ? Buttons.CLOSE : Buttons.CONTINUE;
             case CHANGES_APPLIED:
                 return Buttons.RESTART_OR_CONTINUE;
+            case NEEDS_LINK:
+            case UNREACHABLE:
+                return Buttons.LINK_FORM;
             default:
                 return Buttons.NONE;
         }
@@ -110,6 +125,61 @@ public final class SyncScreenModel {
     /** Top edge of the button row; buttons sit under the file list. */
     public static int buttonTop(int screenHeight) {
         return screenHeight - 56;
+    }
+
+    /** Top edge of the "Change server" button, under the button row. */
+    public static int changeServerTop(int screenHeight) {
+        return buttonTop(screenHeight) + BUTTON_HEIGHT + 4;
+    }
+
+    private static int linkFormTop(int screenHeight) {
+        return Math.max(8, screenHeight / 2 - 50);
+    }
+
+    public static int linkFieldWidth(int screenWidth) {
+        return Math.min(320, screenWidth - 40);
+    }
+
+    public static int linkFieldLeft(int screenWidth) {
+        return screenWidth / 2 - linkFieldWidth(screenWidth) / 2;
+    }
+
+    public static int linkFieldTop(int screenHeight) {
+        return linkFormTop(screenHeight) + 44;
+    }
+
+    /** Top of the "Save" / "Play offline" row; Save sits left of center, Play offline right. */
+    public static int linkButtonsTop(int screenHeight) {
+        return linkFieldTop(screenHeight) + BUTTON_HEIGHT + 10;
+    }
+
+    public static int saveButtonLeft(int screenWidth) {
+        return screenWidth / 2 - LINK_BUTTON_WIDTH - 4;
+    }
+
+    public static int playOfflineButtonLeft(int screenWidth) {
+        return screenWidth / 2 + 4;
+    }
+
+    /**
+     * Lays out the pack link form's text (the field and buttons are widgets
+     * placed with {@link #linkFieldTop} etc.).
+     *
+     * @param formError validation error from the last Save; may be null
+     */
+    public static List<DrawOp> linkFormLayout(SyncProgress.Snapshot snapshot, int width, int height,
+            String formError) {
+        List<DrawOp> ops = new ArrayList<>();
+        int centerX = width / 2;
+        int top = linkFormTop(height);
+        ops.add(DrawOp.centered(LINK_TITLE, centerX, top, 0xFFFFFF));
+        ops.add(DrawOp.centered(LINK_HELP, centerX, top + 14, 0xA0A0A0));
+        String error = formError != null ? formError
+                : snapshot.phase() == SyncProgress.Phase.UNREACHABLE ? snapshot.statusMessage() : null;
+        if (error != null && !error.isEmpty()) {
+            ops.add(DrawOp.centered(error, centerX, top + 28, 0xFF5555));
+        }
+        return Collections.unmodifiableList(ops);
     }
 
     /**

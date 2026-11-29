@@ -99,7 +99,7 @@ it('links every released mod jar on the landing page', function () {
         ->assertOk()
         ->assertSee('id="download"', false);
 
-    $targets = json_decode(file_get_contents(base_path('minecraft/targets.json')), true);
+    $targets = json_decode(file_get_contents(base_path('../minecraft/targets.json')), true);
     expect($targets)->not->toBeEmpty();
 
     foreach ($targets as $target) {

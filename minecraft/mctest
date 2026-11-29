@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# mctest: launch Minecraft with Forge, NeoForge or Fabric from the command line
+# and test the MineMe mod on every target, headless, the same way CI does.
+#
+# Built on HeadlessMC (CLI launcher) and mc-runtime-test-mod (joins a world,
+# then quits with a pass/fail exit code). Everything it downloads - JDKs, the
+# launcher, game files - lives under minecraft/.mctest/ and ~/.local/jdks.
+#
+#   ./mctest list                         targets from targets.json
+#   ./mctest test <project>... | all      build, boot the game headless, check the pack synced
+#   ./mctest launch <loader> <mc> [jar]   open a real game window (WSLg/X11), any version
+#   ./mctest clean                        delete .mctest/ (game files, logs)
+#
+# Options (env): PACK_LINK (default http://localhost:8000/modpacks/demo-pack),
+# HMC_VERSION, NO_BUILD=1 (reuse built jars), KEEP_GOING=1 is the default for `all`.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(dirname "$HERE")"
+WORK="$HERE/.mctest"
+JDKS="${JDKS:-$HOME/.local/jdks}"
+HMC_VERSION="${HMC_VERSION:-3.0.0-RC5}"
+HMC_JAVA_VERSION=25
+PACK_LINK="${PACK_LINK:-http://localhost:8000/modpacks/demo-pack}"
+TARGETS_JSON="$HERE/targets.json"
+
+c_red=$'\e[31m'; c_green=$'\e[32m'; c_dim=$'\e[2m'; c_off=$'\e[0m'
+log() { printf '%s[mctest]%s %s\n' "$c_dim" "$c_off" "$*" >&2; }
+die() { printf '%s[mctest] %s%s\n' "$c_red" "$*" "$c_off" >&2; exit 1; }
+
+# --- targets.json (php is already required by the backend) -------------------
+target_field() { # project field
+    php -r '$p=$argv[1]; $f=$argv[2]; foreach (json_decode(file_get_contents($argv[3]), true) as $t) if ($t["project"] === $p) { echo $t[$f]; exit(0); } exit(1);' "$1" "$2" "$TARGETS_JSON"
+}
+all_projects() { php -r 'foreach (json_decode(file_get_contents($argv[1]), true) as $t) echo $t["project"], "\n";' "$TARGETS_JSON"; }
+
+# --- downloads ---------------------------------------------------------------
+fetch() { # url dest
+    [ -s "$2" ] && return 0
+    mkdir -p "$(dirname "$2")"
+    log "downloading $1"
+    curl -fsSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2" || { rm -f "$2.part"; die "download failed: $1"; }
+}
+
+# Prints JAVA_HOME for a major version, downloading Temurin when missing.
+jdk_home() {
+    local major="$1" dir
+    for dir in "$JDKS"/temurin-"$major" "$JDKS"/jdk-"$major".* "$JDKS"/jdk-"$major"u* "$JDKS"/jdk"$major"u*; do
+        [ -x "$dir/bin/java" ] && { echo "$dir"; return; }
+    done
+    if [ -x /usr/lib/jvm/java-"$major"-openjdk-amd64/bin/java ]; then
+        echo /usr/lib/jvm/java-"$major"-openjdk-amd64; return
+    fi
+    dir="$JDKS/temurin-$major"
+    local tgz="$WORK/cache/temurin-$major.tar.gz"
+    fetch "https://api.adoptium.net/v3/binary/latest/$major/ga/linux/x64/jdk/hotspot/normal/eclipse" "$tgz"
+    mkdir -p "$dir" && tar -xzf "$tgz" -C "$dir" --strip-components=1 || die "could not unpack JDK $major"
+    echo "$dir"
+}
+
+hmc_jar() {
+    local jar="$WORK/cache/headlessmc-$HMC_VERSION.jar"
+    fetch "https://github.com/headlesshq/headlessmc/releases/download/$HMC_VERSION/headlessmc.jar" "$jar"
+    echo "$jar"
+}
+
+runtime_test_mod() { # mc loader dest-dir
+    local name="mc-runtime-test-$1-$2-latest.jar"
+    fetch "https://github.com/headlesshq/mc-runtime-test-mod/releases/download/$1-latest/$name" "$WORK/cache/$name"
+    cp "$WORK/cache/$name" "$3/"
+}
+
+# --- HeadlessMC --------------------------------------------------------------
+# Writes HeadlessMC/config.properties in the current dir (HeadlessMC reads it from there).
+hmc_config() { # game-java-home game-dir dummy-assets
+    mkdir -p HeadlessMC "$2"
+    cat > HeadlessMC/config.properties <<EOF
+hmc.java.versions=$1
+hmc.files.game=$2
+hmc.files.game-for-each-version=false
+hmc.files.mc=$WORK/minecraft
+hmc.jline.enabled=false
+hmc.launcher.crash-report-watcher=true
+hmc.assets.dummy=$3
+EOF
+}
+
+hmc() { "$(jdk_home "$HMC_JAVA_VERSION")/bin/java" "$@"; }
+
+backend_up() { curl -sf -o /dev/null "${PACK_LINK%%/modpacks/*}/up"; }
+
+ensure_backend() {
+    backend_up && return 0
+    [[ "$PACK_LINK" == http://localhost:8000/* ]] || die "backend at $PACK_LINK is not reachable"
+    log "starting the backend (php artisan serve) for $PACK_LINK"
+    (cd "$ROOT/web" && php artisan app:seed-demo-modpack --no-interaction >/dev/null 2>&1 || true)
+    (cd "$ROOT/web" && nohup php artisan serve --host=127.0.0.1 --port=8000 > "$WORK/serve.log" 2>&1 &)
+    for _ in $(seq 40); do backend_up && return 0; sleep 0.5; done
+    die "backend did not start; see $WORK/serve.log"
+}
+
+# --- commands ----------------------------------------------------------------
+cmd_list() {
+    php -r 'printf("%-15s %-9s %-8s %s\n", "PROJECT", "LOADER", "MC", "JAVA"); foreach (json_decode(file_get_contents($argv[1]), true) as $t) printf("%-15s %-9s %-8s %s\n", $t["project"], $t["loader"], $t["mc"], $t["java"]);' "$TARGETS_JSON"
+}
+
+built_jar() { # project
+    ls "$HERE/$1"/build/libs/*.jar 2>/dev/null | grep -Ev -- '-(dev|sources|all)\.jar$' | head -1
+}
+
+test_one() { # project -> 0 pass, 1 fail
+    local project="$1" loader mc java jar dir
+    loader="$(target_field "$project" loader)" || { log "unknown project: $project"; return 1; }
+    mc="$(target_field "$project" mc)"; java="$(target_field "$project" java)"
+    dir="$WORK/test/$project"
+    log "== $project ($loader $mc, Java $java)"
+
+    if [ "${NO_BUILD:-0}" != 1 ]; then
+        log "building"
+        make -s -C "$ROOT" "mod-$project" > "$WORK/build-$project.log" 2>&1 \
+            || { log "${c_red}build failed${c_off}: $WORK/build-$project.log"; return 1; }
+    fi
+    jar="$(built_jar "$project")"; [ -n "$jar" ] || { log "no jar built for $project"; return 1; }
+
+    rm -rf "$dir"; mkdir -p "$dir/run/mods"
+    cp "$jar" "$dir/run/mods/"
+    runtime_test_mod "$mc" "$loader" "$dir/run/mods"
+    printf 'onboardAccessibility:false\npauseOnLostFocus:false\n' > "$dir/run/options.txt"
+
+    local game_java status
+    game_java="$(jdk_home "$java")"
+    (
+        cd "$dir" || exit 1
+        hmc_config "$game_java" "$dir/run" true
+        hmc -jar "$(hmc_jar)" version install "$loader" "$mc" &&
+        timeout 900 xvfb-run -a -s "-screen 0 1920x1080x24 +extension GLX +render -noreset" \
+            "$(jdk_home "$HMC_JAVA_VERSION")/bin/java" -Dhmc.xvfb.check=true -jar "$(hmc_jar)" \
+            launch --offline --jvm "-Djava.awt.headless=true -Dmineme.packLink=$PACK_LINK -Dmineme.disableSyncScreen=true" \
+            "$loader" "$mc"
+    ) > "$dir/game.log" 2>&1
+    status=$?
+
+    local problems=()
+    [ "$status" -eq 0 ] || problems+=("game exited with $status")
+    [ -f "$dir/run/config/mineme/pack-state.json" ] || problems+=("pack-state.json missing")
+    grep -q '/modpacks/' "$dir/run/config/mineme/server.json" 2>/dev/null || problems+=("pack link not saved")
+    if [ "${#problems[@]}" -eq 0 ]; then
+        log "${c_green}PASS${c_off} $project  (synced $(grep -o '"commitId": "[^"]*"' "$dir/run/config/mineme/pack-state.json"))"
+        return 0
+    fi
+    log "${c_red}FAIL${c_off} $project: ${problems[*]}"
+    log "   log: $dir/game.log  game: $dir/run/logs/latest.log"
+    return 1
+}
+
+cmd_test() {
+    [ "$#" -gt 0 ] || die "usage: mctest test <project>... | all"
+    command -v xvfb-run >/dev/null || die "xvfb-run is missing (sudo apt-get install xvfb libgl1-mesa-dri)"
+    local projects=("$@")
+    [ "$1" = all ] && mapfile -t projects < <(all_projects)
+    mkdir -p "$WORK"
+    ensure_backend
+    local passed=() failed=()
+    for p in "${projects[@]}"; do
+        if test_one "$p"; then passed+=("$p"); else failed+=("$p"); fi
+    done
+    printf '\n%s passed: %s\n' "${#passed[@]}" "${passed[*]:-none}"
+    printf '%s failed: %s\n' "${#failed[@]}" "${failed[*]:-none}"
+    [ "${#failed[@]}" -eq 0 ]
+}
+
+cmd_launch() { # loader mc [mod-jar...]
+    [ "$#" -ge 2 ] || die "usage: mctest launch <forge|neoforge|fabric> <mc-version> [mod.jar...]"
+    local loader="$1" mc="$2"; shift 2
+    local dir="$WORK/play/$loader-$mc" java
+    java="${GAME_JAVA:-$(default_java "$mc")}"
+    mkdir -p "$dir/run/mods"
+    for jar in "$@"; do cp "$jar" "$dir/run/mods/"; done
+    log "launching $loader $mc with Java $java (game dir: $dir/run)"
+    cd "$dir" || exit 1
+    hmc_config "$(jdk_home "$java")" "$dir/run" false
+    hmc -jar "$(hmc_jar)" version install "$loader" "$mc" || die "could not install $loader $mc"
+    exec "$(jdk_home "$HMC_JAVA_VERSION")/bin/java" -jar "$(hmc_jar)" launch --offline "$loader" "$mc"
+}
+
+default_java() { # mc version -> Java major Mojang requires
+    case "$1" in
+        1.[0-9].*|1.1[0-6]|1.1[0-6].*) echo 8 ;;
+        1.17|1.17.*) echo 16 ;;
+        1.18*|1.19*|1.20|1.20.[0-4]) echo 17 ;;
+        1.20.*|1.21*) echo 21 ;;
+        *) echo 25 ;;
+    esac
+}
+
+case "${1:-help}" in
+    list) cmd_list ;;
+    test) shift; cmd_test "$@" ;;
+    launch) shift; cmd_launch "$@" ;;
+    clean) rm -rf "$WORK"; log "removed $WORK" ;;
+    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

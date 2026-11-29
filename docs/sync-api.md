@@ -2,6 +2,10 @@
 
 The Forge mod and the backend both depend on this contract. If you change it, update `ModpackDiffController` and `ModpackDiffService`, `ModpackSyncEngine` and `ModpackManifest` in the mod, and `tests/Feature/Api/ModpackDiffApiTest.php`.
 
+## Pack link
+
+Players paste one link into the game: the pack page URL `{base}/modpacks/{slug}` (shown under "Share with players"). The mod (`PackLink`) takes everything before `/modpacks/` (dropping a trailing `/api`) as the API base URL and the next path segment as the slug; query strings, fragments and further path segments are ignored. A 404 from the diff endpoint tells the player the pack wasn't found and shows the link form again.
+
 ## `GET /api/modpacks/{slug}/diff?current_commit={id}`
 
 `current_commit` is optional and must match `^[a-f0-9]{12}$`. Leave it out for a fresh install.

@@ -13,16 +13,16 @@ public class Config {
 
     private static final ModConfigSpec.ConfigValue<String> API_BASE_URL = BUILDER
             .comment("Base URL of the MineMe backend exposing GET /api/modpacks/{slug}/diff.")
-            .define("apiBaseUrl", "http://localhost:8000");
+            .define("apiBaseUrl", "");
 
     private static final ModConfigSpec.ConfigValue<String> MODPACK_SLUG = BUILDER
             .comment("Slug of the modpack to sync, as defined on the backend.")
-            .define("modpackSlug", "test-pack");
+            .define("modpackSlug", "");
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 
-    public static volatile String apiBaseUrl = "http://localhost:8000";
-    public static volatile String modpackSlug = "test-pack";
+    public static volatile String apiBaseUrl = "";
+    public static volatile String modpackSlug = "";
 
     @SubscribeEvent
     static void onLoad(final ModConfigEvent event) {

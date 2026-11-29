@@ -4,7 +4,7 @@
             "command": "wsl.exe",
             "args": [
                 "/usr/bin/php8.4",
-                "/home/robert/Projects/Pessoal/mineme/artisan",
+                "/home/robert/Projects/Pessoal/mineme/web/artisan",
                 "boost:mcp"
             ]
         }

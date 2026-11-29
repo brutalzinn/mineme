@@ -53,48 +53,32 @@ Launch Minecraft through TLauncher using the Forge 1.20.1 / 47.4.28 profile.
 The mod loads alongside any other mods already in that `mods/` folder (plus
 whatever mods/configs this mod itself downloads into that same folder).
 
-## 3. Configuring the backend URL and modpack slug
+## 3. Connecting to a modpack (no config editing)
 
-On first launch the mod writes a config file to:
+On first launch the title screen is replaced by **"Connect to a modpack"**: a
+text field, **Save** and **Play offline**. Paste the pack link from the
+modpack's page on the website ("Share with players", e.g.
+`https://mineme.robertinho.net/modpacks/demo-pack`; locally
+`http://localhost:8000/modpacks/demo-pack`) and click Save or press Enter.
+The mod splits the link into server URL + slug (the
+`/api/modpacks/{slug}/diff` form works too), saves it to
+`config/mineme/server.json`, and starts syncing. Later launches sync straight
+away.
 
-```
-C:\Users\rober\AppData\Roaming\.minecraft\config\mineme-common.toml
-```
+The form comes back whenever the saved server can't be reached or doesn't
+know the pack (the reason is shown in red); **Play offline** continues to the
+title screen. After a sync with changes, **Change server** reopens the form.
+To start over, delete `config/mineme/server.json`.
 
-(i.e. `FMLPaths.CONFIGDIR.get()` on the Windows client - this is a different
-directory from the `mods/` folder above). It contains two settings:
+Where settings come from, highest first: `-Dmineme.apiBaseUrl` /
+`-Dmineme.modpackSlug` system properties (CI), the saved pack link, then
+`config/mineme-common.toml` (`apiBaseUrl`, `modpackSlug`; blank by default,
+which means "ask in game").
 
-```toml
-apiBaseUrl = "http://localhost:8000"
-modpackSlug = "test-pack"
-```
-
-Edit both values, then restart Minecraft:
-
-- **`modpackSlug`**: replace `"test-pack"` with the real slug the backend
-  team reports for the seeded test modpack. Until you do, the mod logs a
-  warning and skips syncing (it refuses to call the API with a blank slug,
-  but a wrong placeholder slug will just get a 404-ish diff from the backend -
-  check `logs/latest.log` if nothing seems to happen).
-- **`apiBaseUrl`**: the default `http://localhost:8000` assumes the Laravel
-  `php artisan serve` (or equivalent) is reachable at `localhost` *from the
-  Windows side*. Because the backend actually runs inside WSL2 and the game
-  client runs on native Windows, **`localhost` may or may not be reachable
-  from Windows depending on your WSL2 networking mode**:
-  - Newer WSL2 "mirrored" networking mode: `localhost` from Windows generally
-    reaches WSL2 services directly - try the default first.
-  - Older/NAT WSL2 networking mode: `localhost` from Windows will **not**
-    reach the WSL2 VM. Use the WSL2 VM's IP instead. Get it by running this
-    inside WSL:
-    ```bash
-    ip addr show eth0
-    ```
-    and using the `inet` address shown (e.g. `172.25.149.169` was this
-    machine's address at the time this was written - it can change across
-    WSL restarts, so re-check it if sync stops working). Set:
-    ```toml
-    apiBaseUrl = "http://172.25.149.169:8000"
-    ```
+WSL2 note: `localhost` from Windows reaches WSL2 only in mirrored networking
+mode. Otherwise paste a link with the WSL2 VM's IP (`ip addr show eth0` inside
+WSL), e.g. `http://172.25.149.169:8000/modpacks/demo-pack`; the IP can change
+across WSL restarts.
 
 ## 4. The sync progress screen and restart button
 

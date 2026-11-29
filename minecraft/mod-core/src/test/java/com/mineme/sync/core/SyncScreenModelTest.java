@@ -117,6 +117,24 @@ class SyncScreenModelTest {
         assertTrue(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.CHANGES_APPLIED));
         assertFalse(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.UP_TO_DATE));
         assertFalse(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.FAILED));
+        assertTrue(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.NEEDS_LINK));
+        assertTrue(SyncScreenModel.shouldShowSyncScreen(SyncProgress.Phase.UNREACHABLE));
+    }
+
+    @Test
+    void missingOrUnreachableServerShowsTheLinkFormWithTheReason() {
+        SyncProgress progress = new SyncProgress();
+        progress.needsLink("");
+        assertEquals(SyncScreenModel.Buttons.LINK_FORM, SyncScreenModel.buttonsFor(progress.get()));
+        assertEquals(List.of(SyncScreenModel.LINK_TITLE, SyncScreenModel.LINK_HELP),
+                texts(SyncScreenModel.linkFormLayout(progress.get(), 400, 300, null)));
+
+        progress.unreachable("Could not reach the modpack server at http://x.test.");
+        assertEquals(SyncScreenModel.Buttons.LINK_FORM, SyncScreenModel.buttonsFor(progress.get()));
+        assertTrue(texts(SyncScreenModel.linkFormLayout(progress.get(), 400, 300, null))
+                .contains("Could not reach the modpack server at http://x.test."));
+        assertTrue(texts(SyncScreenModel.linkFormLayout(progress.get(), 400, 300, PackLink.INVALID))
+                .contains(PackLink.INVALID));
     }
 
     @Test

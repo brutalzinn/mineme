@@ -1,9 +1,9 @@
 package com.mineme.sync.core;
 
 /**
- * JVM system properties that override the loader's config file, so automated
- * runs and launch scripts can point any loader at a backend without writing
- * that loader's config format.
+ * Where the mod syncs from. JVM system properties win (automated runs and
+ * launch scripts), then the pack link saved in game, then the loader's config
+ * file. Loader configs default to blank, which means "ask the player".
  */
 public final class SyncSettings {
 
@@ -17,5 +17,28 @@ public final class SyncSettings {
     public static String override(String configured, String property) {
         String value = System.getProperty(property);
         return value == null || value.trim().isEmpty() ? configured : value.trim();
+    }
+
+    /**
+     * Resolves the server to sync from, or null when nothing usable is set and
+     * the player must paste a pack link.
+     */
+    public static PackLink resolve(String configuredUrl, String configuredSlug, PackLink saved) {
+        String url = saved != null ? saved.apiBaseUrl() : configuredUrl;
+        String slug = saved != null ? saved.slug() : configuredSlug;
+        url = override(url, API_BASE_URL_PROPERTY);
+        slug = override(slug, MODPACK_SLUG_PROPERTY);
+        if (isBlank(url) || isBlank(slug)) {
+            return null;
+        }
+        url = url.trim();
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return new PackLink(url, slug.trim());
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

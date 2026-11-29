@@ -8,14 +8,14 @@ Shared context for all agents lives in [`docs/`](docs/README.md): architecture, 
 
 MineMe is a proof-of-concept Minecraft modpack sync system made of two parts that live in this repo:
 
-- **Laravel 13 backend** (repo root): Livewire 3/Volt + Breeze UI, Pest tests. Creators publish modpack versions as git-style commits. Files are stored in content-addressable storage.
-- **Forge 1.20.1 client mod** (`minecraft/forge-mod/`, Forge 47.4.28, Java 17): on game startup it asks the backend for a diff and downloads, replaces, or deletes files under the game directory. See `minecraft/forge-mod/README.md` for install, config (`mineme-common.toml`: `apiBaseUrl`, `modpackSlug`), and on-screen behavior.
+- **Laravel 13 backend** (`web/`): Livewire 3/Volt + Breeze UI, Pest tests. Creators publish modpack versions as git-style commits. Files are stored in content-addressable storage.
+- **Forge 1.20.1 client mod** (`minecraft/forge-mod/`, Forge 47.4.28, Java 17): on game startup it asks the backend for a diff and downloads, replaces, or deletes files under the game directory. See `minecraft/forge-mod/README.md` for install, config (players paste the pack link in game; `mineme-common.toml` `apiBaseUrl`/`modpackSlug` is a blank fallback), and on-screen behavior.
 
 Development happens in WSL2, while Minecraft (TLauncher) runs on Windows. Copy the built jar to `/mnt/c/Users/rober/AppData/Roaming/.minecraft/mods/`. A Fabric 1.20.1 client mod lives in `minecraft/fabric-mod/` (see its README); it compiles `minecraft/mod-core/` and the Forge project's `ModpackSyncScreen` directly, so keep those free of Forge imports.
 
 ## Commands
 
-Backend (run from the repo root):
+The root `Makefile` wraps the common dev tasks (`make help`; `make jars` builds every mod into `output/`). Backend (run from `web/`):
 
 ```sh
 composer setup                          # install, .env, key, migrate, npm build
@@ -57,19 +57,19 @@ NeoForge 1.20.6 (`minecraft/neoforge-1.20/`): `JAVA_HOME=<jdk 21> ./gradlew buil
 
 NeoForge 1.21.x (run from `minecraft/neoforge-1.21/`): `JAVA_HOME=<jdk 21> ./gradlew build` -> `build/libs/mineme-neoforge-1.21-0.1.0.jar`. ModDevGradle; compiles `minecraft/mod-core/` + `minecraft/gui-1.20.2/`, with its own NeoForge glue (`MineMeMod`, `Config` via `ModConfigSpec`, `ClientEvents`).
 
-Automated game runs: `.github/workflows/mod-runtime-test.yml` (see docs/development.md). System properties override the loader config and are used by CI: `-Dmineme.apiBaseUrl`, `-Dmineme.modpackSlug` (`core.SyncSettings`) and `-Dmineme.disableSyncScreen=true`. Every loader's title-screen hook only checks `instanceof` and asks `core.FirstTitleScreen.INSTANCE.claim(phase)` (once-per-session latch). The list of release targets (project, asset name, MC, loader, Java) is `minecraft/targets.json`, read by both mod workflows; add a new target there and to the download list in `welcome.blade.php` (ThemeTest cross-checks them).
+Automated game runs: `.github/workflows/mod-runtime-test.yml` (see docs/development.md). System properties override the loader config: `-Dmineme.apiBaseUrl`, `-Dmineme.modpackSlug` (`core.SyncSettings`), `-Dmineme.packLink` (pastes a pack link like the in-game form's Save; used by CI) and `-Dmineme.disableSyncScreen=true`. Every loader's title-screen hook only checks `instanceof` and asks `core.FirstTitleScreen.INSTANCE.claim(phase)` (once-per-session latch). The list of release targets (project, asset name, MC, loader, Java) is `minecraft/targets.json`, read by both mod workflows; add a new target there and to the download list in `welcome.blade.php` (ThemeTest cross-checks them).
 
 `runClient` cannot work here because the client runs on Windows and there is no display.
 
-Production deploy: Apache + PHP-FPM on the `contabo` VPS, same layout as the other sites there (`/var/www/html/mineme.robertinho.net/prod`). `make setup` once, then `make deploy` (rsync over SSH). `FORCE_HTTPS=true` in the server `.env`.
+Production deploy (`web/Makefile`): Apache + PHP-FPM on the `contabo` VPS, same layout as the other sites there (`/var/www/html/mineme.robertinho.net/prod`). `make setup` once, then `make deploy` (rsync over SSH). `FORCE_HTTPS=true` in the server `.env`.
 
-Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. `docker-compose.override.yml` is loaded automatically and bind-mounts the source into app, worker and scheduler, so code changes apply without a rebuild. Use `-f docker-compose.yml` alone for an image-only run (see docs/development.md). Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
+Docker (from `web/`): `docker compose up -d --build` runs nginx on port 8000, the PHP app (which migrates on startup), a `queue-worker`, and MySQL 8. The app and worker share the `storage-app` volume. Settings come from `.env.docker`, created from `.env.docker.example`. `docker-compose.override.yml` is loaded automatically and bind-mounts the source into app, worker and scheduler, so code changes apply without a rebuild. Use `-f docker-compose.yml` alone for an image-only run (see docs/development.md). Local development uses SQLite. Tests use in-memory SQLite and `QUEUE_CONNECTION=sync`.
 
 ## Architecture
 
 **Data model: a full snapshot per commit, not deltas.** `commits` use a 12-character string ID, have a `parent_id`, and are immutable (no `updated_at`). `commit_files` stores a row for *every* file in that commit's tree (`file_path`, `file_hash`, `change_type` = added/modified/unchanged), so any commit's tree can be loaded with one query and nothing walks the parent chain. `modpacks.head_commit_id` points at the latest commit. `file_blobs` is keyed by SHA1 `hash`.
 
-**Backend services** (`app/Services`):
+**Backend services** (`web/app/Services`; backend paths below are relative to `web/`):
 - `SnapshotDiffer` compares two `path => hash` arrays. It is pure and has no framework dependencies; keep it that way.
 - `BlobStore` is content-addressable storage on the `public` disk at `blobs/{2}/{4}/{sha1}`. It deduplicates by hash and handles insert races.
 - `CommitService` is **the only place that creates commits**. It applies puts/deletes to the head snapshot, diffs the result, and throws `NoChangesToCommitException` when nothing changed. It then writes the commit and its `commit_files` rows and moves the head, all in one transaction. Console commands, jobs, and Livewire components are thin wrappers around it.
@@ -79,7 +79,7 @@ Docker: `docker compose up -d --build` runs nginx on port 8000, the PHP app (whi
 
 **Publishing flow (UI):** `ModpackWizard` (`/modpacks/create`) and `CommitEditor` (`/modpacks/{slug}/edit`) are Livewire components. They copy uploads into `storage/app/mineme-staging/{uuid}/`, create a `CommitJob` status row, and dispatch `ProcessModpackCommit`, which calls `CommitService`. The UI then polls `checkCommitJobStatus()` while the job moves through pending, processing, and done or failed.
 
-**Mod layout:** `minecraft/mod-core/` holds `com.mineme.sync.core` (sync engine, manifest, `PackState` at `config/mineme/pack-state.json`, `SyncProgress`, `SyncScreenModel`, `RestartManager`) and its tests; every loader project compiles it via `srcDir`. It must not import Forge or Minecraft classes, and must stay Java 8 compatible (target: MC 1.12.2 to latest); `minecraft/forge-mod`'s `./gradlew check` runs `compileCoreJava8` to enforce this. Per-version GUIs only render `SyncScreenModel` draw ops. `com.mineme.sync` is the Forge loader and config glue. `com.mineme.sync.client` replaces the title screen with the sync progress screen once per session. Sync runs on a background thread and never blocks or crashes startup when the network fails.
+**Mod layout:** `minecraft/mod-core/` holds `com.mineme.sync.core` (sync engine, manifest, `PackState` at `config/mineme/pack-state.json`, `SyncLauncher` + `PackLink`/`SavedServer` for the in-game pack link saved at `config/mineme/server.json`, `SyncProgress`, `SyncScreenModel`, `RestartManager`) and its tests; every loader project compiles it via `srcDir`. It must not import Forge or Minecraft classes, and must stay Java 8 compatible (target: MC 1.12.2 to latest); `minecraft/forge-mod`'s `./gradlew check` runs `compileCoreJava8` to enforce this. Per-version GUIs only render `SyncScreenModel` draw ops. `com.mineme.sync` is the Forge loader and config glue. `com.mineme.sync.client` replaces the title screen with the sync progress screen once per session. Sync runs on a background thread and never blocks or crashes startup when the network fails.
 
 ## Project constraints
 

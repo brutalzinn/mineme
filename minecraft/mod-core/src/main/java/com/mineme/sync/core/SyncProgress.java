@@ -28,6 +28,10 @@ public final class SyncProgress {
     public enum Phase {
         /** Nothing has happened yet / not started. */
         IDLE,
+        /** No server configured: waiting for the player to paste a pack link. */
+        NEEDS_LINK,
+        /** The server could not be reached or didn't answer with a diff; no file was touched. */
+        UNREACHABLE,
         /** Calling the diff endpoint. */
         CHECKING,
         /** Downloading added/modified files. */
@@ -317,6 +321,18 @@ public final class SyncProgress {
 
     public synchronized void changesApplied(String commitId) {
         end(Phase.CHANGES_APPLIED, "Modpack updated! Restart to apply changes.", commitId);
+    }
+
+    /** Waiting for a pack link; {@code statusMessage} explains why (may be empty). */
+    public synchronized void needsLink(String statusMessage) {
+        files.clear();
+        end(Phase.NEEDS_LINK, statusMessage == null ? "" : statusMessage, null);
+    }
+
+    /** The diff could not be fetched, before any file was touched. */
+    public synchronized void unreachable(String statusMessage) {
+        files.clear();
+        end(Phase.UNREACHABLE, statusMessage, null);
     }
 
     public synchronized void failed(String statusMessage) {

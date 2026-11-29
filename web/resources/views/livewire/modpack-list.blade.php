@@ -53,6 +53,9 @@
                             <a href="{{ route('modpacks.settings', $modpack->slug) }}" wire:navigate class="mc-btn mc-btn-stone mc-btn-sm">⚙️ Edit</a>
                         @endcan
                     </div>
+                    <button type="button" class="mc-btn mc-btn-stone mc-btn-sm mt-2" x-data="{ copied: false }" data-testid="copy-pack-link"
+                            x-on:click="navigator.clipboard?.writeText(@js(route('modpacks.show', $modpack->slug))); copied = true; setTimeout(() => copied = false, 2000)"
+                            x-text="copied ? '✅ Link copied, send it to your friends' : '🔗 Copy pack link for players'">🔗 Copy pack link for players</button>
                 </div>
             @endforeach
         </div>

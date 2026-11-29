@@ -30,15 +30,10 @@ same `mods/` folder.
 
 ## Config
 
-On first launch `config/mineme.properties` is created:
-
-```properties
-apiBaseUrl=http://localhost:8000
-modpackSlug=test-pack
-```
-
-Edit both and restart. See `forge-mod/README.md` section 3 for the WSL2
-networking notes about `apiBaseUrl`, and section 4 for what the progress
+Players don't edit anything: on first launch the game asks for the pack link
+and saves it to `config/mineme/server.json` (see `forge-mod/README.md`
+section 3). `config/mineme.properties` (`apiBaseUrl`, `modpackSlug`) is
+created blank and is only a fallback when no link was saved. See section 4 for what the progress
 screen shows - it behaves the same here. Sync state is stored in
 `config/mineme/pack-state.json`, as on Forge.
 

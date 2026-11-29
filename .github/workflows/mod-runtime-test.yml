@@ -36,10 +36,11 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: vendor
-          key: vendor-${{ hashFiles('composer.lock') }}
+          path: web/vendor
+          key: vendor-${{ hashFiles('web/composer.lock') }}
 
       - name: Start backend with demo-pack
+        working-directory: web
         run: |
           composer install --no-interaction --no-progress --prefer-dist
           cp .env.example .env
@@ -75,14 +76,15 @@ jobs:
           modloader: ${{ matrix.loader }}
           mc-runtime-test: ${{ matrix.loader }}
           java: ${{ matrix.java }}
-          # Point every loader at the local backend (overrides its config file)
-          # and skip the sync screen, which waits for a click after changes.
-          headlessmc-command: --jvm "-Djava.awt.headless=true -Dmineme.apiBaseUrl=http://127.0.0.1:8000 -Dmineme.modpackSlug=demo-pack -Dmineme.disableSyncScreen=true"
+          # Paste the pack link exactly like a player's Save would (validated and
+          # saved to server.json), and skip the screen, which waits for a click.
+          headlessmc-command: --jvm "-Djava.awt.headless=true -Dmineme.packLink=http://127.0.0.1:8000/modpacks/demo-pack -Dmineme.disableSyncScreen=true"
 
       - name: Check the pack was synced
         run: |
           test -f run/mods/hello-mod.txt || { echo "mods/hello-mod.txt missing"; exit 1; }
           test -f run/config/mineme/pack-state.json || { echo "pack-state.json missing"; exit 1; }
+          grep -q '/modpacks/demo-pack' run/config/mineme/server.json || { echo "pack link not saved"; exit 1; }
           cat run/config/mineme/pack-state.json
 
       - name: Upload logs
