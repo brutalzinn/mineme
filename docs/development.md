@@ -22,6 +22,7 @@ php artisan queue:work --tries=3                # required for wizard and editor
 composer dev                                    # alternative: runs all dev processes
 
 php artisan app:make-admin you@example.com      # give an existing account the admin role (first admin)
+php artisan db:seed                             # roles + admin account from ADMIN_EMAIL / ADMIN_PASSWORD in .env
 php artisan app:seed-demo-modpack               # creates slug `demo-pack` with one commit
 php artisan mineme:ingest-ftp                   # publish whatever is waiting in the SFTP inboxes
 php artisan app:create-demo-commit update       # next commit: modify plus two adds
