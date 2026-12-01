@@ -18,7 +18,10 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -91,6 +94,16 @@ public class ModpackSyncEngine {
 
         PackState localState = PackState.load(stateFile);
         String currentCommit = localState != null ? localState.commitId : null;
+        Set<String> managedFiles = new LinkedHashSet<>(localState != null ? localState.filesOrEmpty() : new ArrayList<String>());
+        Set<String> pendingDeletes = new LinkedHashSet<>();
+        if (localState != null) {
+            for (String path : localState.pendingDeletesOrEmpty()) {
+                if (!tryDelete(path)) {
+                    pendingDeletes.add(path);
+                }
+            }
+        }
+        boolean fullInstall = isBlank(currentCommit);
 
         ModpackManifest manifest;
         try {
@@ -104,6 +117,7 @@ public class ModpackSyncEngine {
             progress.checking("Local state is stale; resetting and re-checking for updates...");
             try {
                 manifest = fetchDiff(null);
+                fullInstall = true;
             } catch (Exception retryFailure) {
                 logger.warn("[MineMe] Retry after unknown-commit reset also failed; continuing offline. Cause: {}",
                         retryFailure.toString());
@@ -126,14 +140,37 @@ public class ModpackSyncEngine {
         List<ModpackManifest.FileEntry> toDownload = new java.util.ArrayList<>();
         toDownload.addAll(manifest.addOrEmpty());
         toDownload.addAll(manifest.modifyOrEmpty());
-        List<ModpackManifest.DeleteEntry> toDelete = manifest.deleteOrEmpty();
+        List<ModpackManifest.DeleteEntry> toDelete = new ArrayList<>(manifest.deleteOrEmpty());
+        Set<String> newManaged = new LinkedHashSet<>();
+        if (fullInstall) {
+            // A full install carries no delete list, so remove files we installed earlier that
+            // the pack no longer contains. Only previously managed paths are touched.
+            for (ModpackManifest.FileEntry entry : toDownload) {
+                newManaged.add(entry.path);
+            }
+            for (String path : managedFiles) {
+                if (!newManaged.contains(path) && !pendingDeletes.contains(path)) {
+                    ModpackManifest.DeleteEntry stale = new ModpackManifest.DeleteEntry();
+                    stale.path = path;
+                    toDelete.add(stale);
+                }
+            }
+        } else {
+            newManaged.addAll(managedFiles);
+            for (ModpackManifest.FileEntry entry : toDownload) {
+                newManaged.add(entry.path);
+            }
+            for (ModpackManifest.DeleteEntry entry : toDelete) {
+                newManaged.remove(entry.path);
+            }
+        }
 
         boolean anyChanges = !toDownload.isEmpty() || !toDelete.isEmpty();
 
         if (!anyChanges) {
             logger.info("[MineMe] Modpack already up to date (commit {}).", manifest.to_commit);
             // Still persist state in case this is the first run and from_commit was null.
-            persistState(manifest);
+            persistState(manifest, newManaged, pendingDeletes);
             progress.upToDate(manifest.to_commit);
             return;
         }
@@ -153,7 +190,14 @@ public class ModpackSyncEngine {
         // Deletions first, then downloads (order doesn't matter for correctness here,
         // but doing cheap deletes first gives fast feedback in the log).
         for (ModpackManifest.DeleteEntry entry : toDelete) {
-            deleteFile(entry);
+            if (!deleteFile(entry) && resolveSafe(entry.path) != null) {
+                pendingDeletes.add(entry.path);
+            }
+        }
+        if (!pendingDeletes.isEmpty()) {
+            logger.warn("[MineMe] {} file(s) could not be deleted now; will retry when Minecraft closes and on next launch.",
+                    pendingDeletes.size());
+            scheduleDeleteOnExit(pendingDeletes);
         }
 
         boolean allDownloadsOk = downloadAllInParallel(toDownload);
@@ -165,15 +209,15 @@ public class ModpackSyncEngine {
             return;
         }
 
-        persistState(manifest);
+        persistState(manifest, newManaged, pendingDeletes);
         logger.info("[MineMe] Sync complete, commit {}.", manifest.to_commit);
         logger.info("[MineMe] Restart Minecraft to apply changes.");
         progress.changesApplied(manifest.to_commit);
     }
 
-    private void persistState(ModpackManifest manifest) {
+    private void persistState(ModpackManifest manifest, Set<String> files, Set<String> pendingDeletes) {
         try {
-            new PackState(manifest.to_commit, modpackSlug).save(stateFile);
+            new PackState(manifest.to_commit, modpackSlug, files, pendingDeletes).save(stateFile);
         } catch (IOException e) {
             logger.error("[MineMe] Failed to write pack-state.json: {}", e.toString());
         }
@@ -255,16 +299,17 @@ public class ModpackSyncEngine {
         }
     }
 
-    private void deleteFile(ModpackManifest.DeleteEntry entry) {
+    /** @return false when the file still exists afterwards (worth retrying later). */
+    private boolean deleteFile(ModpackManifest.DeleteEntry entry) {
         if (isBlank(entry.path)) {
-            return;
+            return true;
         }
         progress.deleting(entry.path);
         Path target = resolveSafe(entry.path);
         if (target == null) {
             logger.error("[MineMe] Refusing to delete path outside game directory: {}", entry.path);
             progress.deleteFinished(entry.path, false);
-            return;
+            return false;
         }
         try {
             boolean deleted = Files.deleteIfExists(target);
@@ -272,10 +317,66 @@ public class ModpackSyncEngine {
                 logger.info("[MineMe] Deleting obsolete file: {}", entry.path);
             }
             progress.deleteFinished(entry.path, true);
+            return true;
         } catch (IOException e) {
             logger.error("[MineMe] Failed to delete {}: {}", entry.path, e.toString());
             progress.deleteFinished(entry.path, false);
+            return false;
         }
+    }
+
+    /** Silently retries a pending delete; true once the file is gone (or the path is unsafe and dropped). */
+    private boolean tryDelete(String path) {
+        Path target = isBlank(path) ? null : resolveSafe(path);
+        if (target == null) {
+            return true;
+        }
+        try {
+            if (Files.deleteIfExists(target)) {
+                logger.info("[MineMe] Deleted previously locked file: {}", path);
+            }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    private static final Set<Path> DELETE_ON_EXIT = new LinkedHashSet<>();
+    private static boolean deleteOnExitHookRegistered;
+
+    /**
+     * Windows keeps loaded mod jars locked until the JVM exits, so hand the delete to a
+     * detached cmd process that waits a few seconds after Minecraft closes.
+     */
+    private void scheduleDeleteOnExit(Set<String> paths) {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
+            return;
+        }
+        synchronized (DELETE_ON_EXIT) {
+            for (String path : paths) {
+                Path target = resolveSafe(path);
+                if (target != null) {
+                    DELETE_ON_EXIT.add(target.toAbsolutePath());
+                }
+            }
+            if (deleteOnExitHookRegistered) {
+                return;
+            }
+            deleteOnExitHookRegistered = true;
+        }
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            StringBuilder cmd = new StringBuilder("ping -n 5 127.0.0.1 >nul");
+            synchronized (DELETE_ON_EXIT) {
+                for (Path target : DELETE_ON_EXIT) {
+                    cmd.append(" & del /f /q \"").append(target.toString().replace("\"", "")).append('"');
+                }
+            }
+            try {
+                new ProcessBuilder("cmd", "/c", cmd.toString()).start();
+            } catch (IOException ignored) {
+                // Next launch retries the pending deletes anyway.
+            }
+        }, "MineMe-delete-on-exit"));
     }
 
     /**

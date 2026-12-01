@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 /**
  * Local record of the last modpack commit this client successfully synced to.
@@ -19,6 +22,10 @@ public class PackState {
 
     public String commitId;
     public String modpackSlug;
+    /** Every path the pack installed at {@link #commitId}; only these are ever deleted on a full re-install. */
+    public List<String> files;
+    /** Paths that should have been deleted but could not be (e.g. a jar locked by the running game). */
+    public List<String> pendingDeletes;
 
     public PackState() {
     }
@@ -26,6 +33,20 @@ public class PackState {
     public PackState(String commitId, String modpackSlug) {
         this.commitId = commitId;
         this.modpackSlug = modpackSlug;
+    }
+
+    public PackState(String commitId, String modpackSlug, Collection<String> files, Collection<String> pendingDeletes) {
+        this(commitId, modpackSlug);
+        this.files = new ArrayList<>(files);
+        this.pendingDeletes = new ArrayList<>(pendingDeletes);
+    }
+
+    public List<String> filesOrEmpty() {
+        return files == null ? new ArrayList<String>() : files;
+    }
+
+    public List<String> pendingDeletesOrEmpty() {
+        return pendingDeletes == null ? new ArrayList<String>() : pendingDeletes;
     }
 
     /**
