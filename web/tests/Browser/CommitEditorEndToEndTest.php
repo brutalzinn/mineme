@@ -44,6 +44,7 @@ test('an owner can add, replace, and delete files in the editor and the sync API
             ->attach('input[webkitdirectory]', $editFixtureDir)
             ->waitForTextIn('[data-testid=pending-changes-summary]', '1 added', 20)
             ->type('#message', 'Replace example mod, add new mod, drop example config')
+            ->type('[data-testid=commit-message]', 'Replace and add files')
             ->click('[data-testid=publish-button]')
             ->waitForLocation('/modpacks/dusk-edit-pack', 20);
     });

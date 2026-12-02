@@ -168,6 +168,7 @@ it('renaming and moving produce a delete plus an add of the same content', funct
         ->test(CommitEditor::class, ['slug' => $modpack->slug])
         ->call('renameEntry', 'mods/a.jar', 'renamed.jar')
         ->call('moveEntry', 'config', 'settings')
+        ->set('message', 'reorganize')
         ->call('publish')
         ->assertHasNoErrors();
 
@@ -264,6 +265,7 @@ it('saving the text editor stages a modify with the new content', function () {
         ->assertSet('editorContent', 'b=1')
         ->set('editorContent', 'b=2')
         ->call('saveEditor')
+        ->set('message', 'edit b')
         ->assertSet('editingPath', null)
         ->call('publish');
 
@@ -311,4 +313,19 @@ it('surfaces the NoChangesToCommitException message as a friendly error when the
     $component->set('commitJobId', $commitJob->id)
         ->call('checkCommitJobStatus')
         ->assertSet('publishError', 'Nothing changed - refusing to create an empty commit.');
+});
+
+it('requires a commit message before publishing', function () {
+    Storage::fake('public');
+    Queue::fake();
+    [$modpack] = makeModpackWithRealBlobs($this->owner, ['config/b.cfg' => 'b=1']);
+
+    Livewire::actingAs($this->owner)
+        ->test(CommitEditor::class, ['slug' => $modpack->slug])
+        ->call('deleteEntry', 'config/b.cfg')
+        ->set('message', '   ')
+        ->call('publish')
+        ->assertHasErrors('message');
+
+    expect(CommitJob::count())->toBe(0);
 });

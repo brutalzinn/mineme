@@ -523,6 +523,14 @@ class CommitEditor extends Component
             return;
         }
 
+        $message = trim($this->message);
+
+        if ($message === '') {
+            $this->addError('message', 'Describe what changed in this commit.');
+
+            return;
+        }
+
         $filesToPut = [];
 
         foreach ([...$changes['add'], ...$changes['modify']] as $path) {
@@ -538,7 +546,7 @@ class CommitEditor extends Component
             $this->modpack->id,
             $filesToPut,
             $changes['delete'],
-            $this->message !== '' ? $this->message : 'Edited via modpack editor',
+            $message,
             $commitJob->id,
         );
 

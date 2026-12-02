@@ -178,8 +178,9 @@
                     @endif
                 </p>
 
-                <x-input-label for="message" value="Commit message (optional)" />
-                <x-text-input wire:model="message" id="message" type="text" class="mt-1 block w-full" placeholder="e.g. Update mods, drop old config" />
+                <x-input-label for="message" value="Commit message" />
+                <x-text-input wire:model="message" id="message" type="text" class="mt-1 block w-full" placeholder="e.g. Update mods, drop old config" required maxlength="255" data-testid="commit-message" />
+                <x-input-error :messages="$errors->get('message')" class="mt-2" />
 
                 <x-input-error :messages="$errors->get('publish')" class="mt-4" />
 
