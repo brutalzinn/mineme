@@ -114,4 +114,22 @@ class ModpackSyncEngineDeleteTest {
         assertFalse(Files.exists(locked));
         assertTrue(PackState.load(stateFile).pendingDeletesOrEmpty().isEmpty());
     }
+
+    @Test
+    void deletingAFolderRemovesItButKeepsFoldersWithOtherFiles() throws Exception {
+        Path pack = Files.createDirectories(gameDir.resolve("config/packmod/sub"));
+        Files.write(pack.resolve("a.toml"), new byte[] {1});
+        Files.write(gameDir.resolve("config/packmod/b.toml"), new byte[] {1});
+        Files.write(gameDir.resolve("config/users.toml"), new byte[] {1});
+        Path stateFile = gameDir.resolve("pack-state.json");
+        new PackState("c1", "test-pack", Arrays.asList("config/packmod/sub/a.toml", "config/packmod/b.toml"),
+                Collections.<String>emptyList()).save(stateFile);
+
+        String url = serve(200, manifest("\"c1\"",
+                "{\"path\":\"config/packmod/sub/a.toml\"},{\"path\":\"config/packmod/b.toml\"}"));
+        new ModpackSyncEngine(url, "test-pack", gameDir, stateFile, LOGGER).sync();
+
+        assertFalse(Files.exists(gameDir.resolve("config/packmod")));
+        assertTrue(Files.exists(gameDir.resolve("config/users.toml")));
+    }
 }

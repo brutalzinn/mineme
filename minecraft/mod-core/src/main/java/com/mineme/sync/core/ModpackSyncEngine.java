@@ -316,6 +316,7 @@ public class ModpackSyncEngine {
             if (deleted) {
                 logger.info("[MineMe] Deleting obsolete file: {}", entry.path);
             }
+            pruneEmptyParents(target);
             progress.deleteFinished(entry.path, true);
             return true;
         } catch (IOException e) {
@@ -335,9 +336,36 @@ public class ModpackSyncEngine {
             if (Files.deleteIfExists(target)) {
                 logger.info("[MineMe] Deleted previously locked file: {}", path);
             }
+            pruneEmptyParents(target);
             return true;
         } catch (IOException e) {
             return false;
+        }
+    }
+
+    /**
+     * Removes folders left empty by a delete, walking up to (never including) the game
+     * directory. A folder deleted in MineMe arrives as deletes for each file under it, so
+     * this is what makes the folder itself disappear. Folders holding anything else stay.
+     */
+    private void pruneEmptyParents(Path deleted) {
+        Path root = gameDir.normalize();
+        Path dir = deleted.getParent();
+        while (dir != null && dir.startsWith(root) && !dir.equals(root)) {
+            try (java.util.stream.Stream<Path> entries = Files.list(dir)) {
+                if (entries.findAny().isPresent()) {
+                    return;
+                }
+            } catch (IOException e) {
+                return;
+            }
+            try {
+                Files.delete(dir);
+                logger.info("[MineMe] Removed empty folder: {}", root.relativize(dir));
+            } catch (IOException e) {
+                return;
+            }
+            dir = dir.getParent();
         }
     }
 
@@ -369,6 +397,12 @@ public class ModpackSyncEngine {
             synchronized (DELETE_ON_EXIT) {
                 for (Path target : DELETE_ON_EXIT) {
                     cmd.append(" & del /f /q \"").append(target.toString().replace("\"", "")).append('"');
+                    // rmdir without /s only removes empty folders, so pruning stays safe.
+                    Path root = gameDir.toAbsolutePath().normalize();
+                    for (Path dir = target.getParent(); dir != null && dir.startsWith(root) && !dir.equals(root);
+                            dir = dir.getParent()) {
+                        cmd.append(" & rmdir \"").append(dir.toString().replace("\"", "")).append("\" 2>nul");
+                    }
                 }
             }
             try {
