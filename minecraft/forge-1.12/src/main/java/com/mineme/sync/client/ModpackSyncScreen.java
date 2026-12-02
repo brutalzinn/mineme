@@ -42,8 +42,17 @@ public class ModpackSyncScreen extends GuiScreen {
     private GuiTextField linkField;
 
     public ModpackSyncScreen(GuiScreen titleScreen) {
+        this(titleScreen, false);
+    }
+
+    /**
+     * @param startEditing open straight on the pack link form (the "Config" button in
+     *     the Mods list), returning to {@code titleScreen} when done
+     */
+    public ModpackSyncScreen(GuiScreen titleScreen, boolean startEditing) {
         this.titleScreen = titleScreen;
         this.linkText = SyncLauncher.INSTANCE.currentLink();
+        this.editingLink = startEditing;
     }
 
     private SyncScreenModel.Buttons mode() {

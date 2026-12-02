@@ -48,6 +48,15 @@ public class ModpackSyncScreen extends Screen {
         this.linkText = SyncLauncher.INSTANCE.currentLink();
     }
 
+    /**
+     * Opens straight on the pack link form (the mod list's "Config" button) and
+     * returns to {@code parent} when done.
+     */
+    public ModpackSyncScreen(Screen parent, boolean startEditing) {
+        this(parent);
+        this.editingLink = startEditing;
+    }
+
     private SyncScreenModel.Buttons mode() {
         return editingLink ? SyncScreenModel.Buttons.LINK_FORM : SyncScreenModel.buttonsFor(SyncProgress.INSTANCE.get());
     }

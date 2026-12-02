@@ -29,6 +29,11 @@ public class MineMeMod {
     public MineMeMod() {
         net.minecraftforge.fml.ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onCommonSetup);
+        // Mods list "Config" button: the same pack link form as at startup.
+        net.minecraftforge.fml.ModLoadingContext.get().registerExtensionPoint(
+                net.minecraftforge.client.ConfigGuiHandler.ConfigGuiFactory.class,
+                () -> new net.minecraftforge.client.ConfigGuiHandler.ConfigGuiFactory(
+                        (mc, parent) -> new com.mineme.sync.client.ModpackSyncScreen(parent, true)));
     }
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {

@@ -23,7 +23,8 @@ import java.nio.file.Path;
  * menu for {@link ModpackSyncScreen}. Never blocks or crashes startup.
  */
 @Mod(modid = MineMeMod.MODID, name = "MineMe Modpack Sync", version = "0.1.0",
-        clientSideOnly = true, acceptedMinecraftVersions = "[1.12.2]")
+        clientSideOnly = true, acceptedMinecraftVersions = "[1.12.2]",
+        guiFactory = "com.mineme.sync.client.MineMeGuiFactory")
 public class MineMeMod {
 
     public static final String MODID = "mineme";

@@ -68,6 +68,8 @@ away.
 The form comes back whenever the saved server can't be reached or doesn't
 know the pack (the reason is shown in red); **Play offline** continues to the
 title screen. After a sync with changes, **Change server** reopens the form.
+On Forge and NeoForge (1.12.2 to 1.21.x) the **Config** button for MineMe in
+the Mods list opens the same form at any time, and saving starts a sync.
 To start over, delete `config/mineme/server.json`.
 
 Where settings come from, highest first: `-Dmineme.apiBaseUrl` /
