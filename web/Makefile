@@ -125,10 +125,13 @@ worker:
 	$(SSH) 'printf "%s\n" \
 		"[Unit]" \
 		"Description=MineMe queue worker" \
-		"After=network.target" \
+		"After=network.target mysql.service" \
+		"Wants=mysql.service" \
+		"StartLimitIntervalSec=0" \
 		"[Service]" \
 		"User=$(WEB_USER)" \
 		"Restart=always" \
+		"RestartSec=5" \
 		"WorkingDirectory=$(REMOTE_DIR)" \
 		"ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=3 --timeout=120 --max-time=3600" \
 		"[Install]" \
@@ -153,7 +156,7 @@ sync:
 	$(SSH) 'mkdir -p $(REMOTE_DIR)'
 	rsync -az --delete $(RSYNC_EXCLUDES) ./ $(SSH_HOST):$(REMOTE_DIR)/
 
-deploy: build sync
+deploy: build sync worker
 	$(SSH) '$(REMOTE) \
 		chown -R $(WEB_USER):$(WEB_USER) $(REMOTE_DIR) && \
 		sudo -u $(WEB_USER) composer install --no-dev --optimize-autoloader --no-interaction && \
